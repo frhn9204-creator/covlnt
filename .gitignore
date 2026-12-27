@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Binaries
+*.exe
+*.dll
+
+# Images / screenshots
+*.png
+*.jpg
+*.jpeg
+
+# Exports / documents
+*.pdf
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# OS
+.DS_Store
+Thumbs.db

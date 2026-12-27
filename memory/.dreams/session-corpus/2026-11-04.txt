@@ -1,0 +1,32 @@
+[main/sessions/main/d2ceb4ba-47ef-45e9-8b95-0544f4626a6d#L5] User: Reply with exactly UI_OK and nothing else.
+[main/sessions/main/206e9a09-07e5-472c-855d-f7321fd4944c#L5] User: [Chat messages since your last reply - for context] User: hi Assistant: *(stopped)* User: hi User: hi Assistant: Hey! How can I help you today? User: go throug my files in obsidian and tell me what nexus is Assistant: Based on my search through your Obsidian vaults, **NEXUS
+[main/sessions/main/206e9a09-07e5-472c-855d-f7321fd4944c#L5] User: (clean, no `-dirty` suffix) | | **Installed at** | `C:\Users\farha\AppData\Local\NEXUS\nexus-desktop.exe` | | **Repo** | Private: `github.com/frhn9204-creator/nexus` (61 commits, CI green) | --- ### Key Features (Shipped & Verified) - **Email** — Full Gmail framework: Compo
+[main/sessions/main/206e9a09-07e5-472c-855d-f7321fd4944c#L5] User: gets live context - **Design** — Prussian palette, Atlas layout (1200px work region at 1440), control radius 4px, platform-coloured messaging rows --- ### Vault Locations | Vault | Path | Purpose | |-------|------|---------| | **NEXUS-vault** | `D:\NEXUS-vault` | Authoritat
+[main/sessions/main/206e9a09-07e5-472c-855d-f7321fd4944c#L5] User: broader UX issues remain 2. **Flash of extra windows on launch** — fixed in code (build hidden → park off-screen → then show), awaiting your verification 3. **Google OAuth consent screen stuck on "Testing"** — expires refresh tokens after 7 days; must set to "In production"
+[main/sessions/main/206e9a09-07e5-472c-855d-f7321fd4944c#L5] User: pdf of it User: make a pdf of all the info of nexus Assistant: Done! The PDF has been created at: **`D:\Covlnt Exports\nexus-report.pdf`** (103 KB) It contains the full NEXUS overview with all the details we discussed — core identity, key features, vault locations, current 
+[main/sessions/main/87223ff4-a6f7-4cfc-9e82-980102c770b8#L5] User: Reply with exactly FAST_OK.
+[main/sessions/main/d2ceb4ba-47ef-45e9-8b95-0544f4626a6d#L7] Assistant: UI_OK
+[main/sessions/main/107df3a5-0f19-4fed-970f-c72aa19379a3#L5] User: Reply with exactly: BREAKER-CHAIN-OK
+[main/sessions/main/107df3a5-0f19-4fed-970f-c72aa19379a3#L6] Assistant: BREAKER-CHAIN-OK
+[main/sessions/main/1a03e7cb-0e98-4790-973c-42f2a925ae52#L5] User: Reply with exactly: ADMISSION-OK
+[main/sessions/main/1a03e7cb-0e98-4790-973c-42f2a925ae52#L6] Assistant: ADMISSION-OK
+[main/sessions/main/4537efae-9a7e-42b3-b781-c5a38c8fbbb2#L5] User: One word: healthy?
+[main/sessions/main/4537efae-9a7e-42b3-b781-c5a38c8fbbb2#L8] Assistant: Healthy.
+[main/sessions/main/66386b72-e65b-4c00-a757-0522207aace4#L5] User: Reply with exactly FAST_OK.
+[main/sessions/main/66386b72-e65b-4c00-a757-0522207aace4#L6] Assistant: FAST_OK
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L5] User: [Chat messages since your last reply - for context] User: hi Assistant: *(stopped)* User: hi User: hi Assistant: Hey! How can I help you today? User: go throug my files in obsidian and tell me what nexus is Assistant: Based on my search through your Obsidian vaults, **NEXUS
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L5] User: (clean, no `-dirty` suffix) | | **Installed at** | `C:\Users\farha\AppData\Local\NEXUS\nexus-desktop.exe` | | **Repo** | Private: `github.com/frhn9204-creator/nexus` (61 commits, CI green) | --- ### Key Features (Shipped & Verified) - **Email** — Full Gmail framework: Compo
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L5] User: gets live context - **Design** — Prussian palette, Atlas layout (1200px work region at 1440), control radius 4px, platform-coloured messaging rows --- ### Vault Locations | Vault | Path | Purpose | |-------|------|---------| | **NEXUS-vault** | `D:\NEXUS-vault` | Authoritat
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L5] User: broader UX issues remain 2. **Flash of extra windows on launch** — fixed in code (build hidden → park off-screen → then show), awaiting your verification 3. **Google OAuth consent screen stuck on "Testing"** — expires refresh tokens after 7 days; must set to "In production"
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L5] User: pdf of it User: make a pdf of all the info of nexus Assistant: Done! The PDF has been created at: **`D:\Covlnt Exports\nexus-report.pdf`** (103 KB) It contains the full NEXUS overview with all the details we discussed — core identity, key features, vault locations, current 
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L5] User: ⚡.) [Current message - respond to this] User: what is covlnt
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L19] User: [System] Your previous turn was interrupted by a gateway restart while OpenClaw was waiting on tool/model work. The restart did not cancel the user's task. Continue from the existing transcript: check the current state, recover interrupted work, and finish the task without 
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L19] User: continue it, assign replacement work, or finish it yourself. A restart interruption alone is not a blocker. Finish the original task or report the specific remaining blocker that requires user input or unavailable authority. Treat a tool result marked interrupted or missing
+[main/sessions/main/66c202cc-e3dd-4bd7-8a39-5ac3be9593a5#L46] User: [OpenClaw exec completion] Disable automatic completion turns with tools.exec.notifyOnExit=false; check per-agent overrides. Background exec and process poll remain available.
+[main/sessions/main/72f40f7b-46df-4058-ba35-f4414945fe16#L5] User: Reply with exactly FAST_OK.
+[main/sessions/main/72f40f7b-46df-4058-ba35-f4414945fe16#L6] Assistant: FAST_OK
+[main/sessions/main/8536cd20-7ed1-4247-9cb9-3b4f690c5925#L5] User: Reply with exactly: UI-CHAIN-OK
+[main/sessions/main/8536cd20-7ed1-4247-9cb9-3b4f690c5925#L8] Assistant: UI-CHAIN-OK
+[main/sessions/main/87223ff4-a6f7-4cfc-9e82-980102c770b8#L7] Assistant: FAST_OK
+[main/sessions/main/de2a3818-98a8-4f0b-8624-467555748669#L5] User: Reply with exactly: CLOUD-AUTOV2-OK
+[main/sessions/main/de2a3818-98a8-4f0b-8624-467555748669#L6] Assistant: CLOUD-AUTOV2-OK

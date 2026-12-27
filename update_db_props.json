@@ -1,0 +1,41 @@
+{
+  "properties": {
+    "Event Name": {
+      "title": {}
+    },
+    "Date": {
+      "date": {}
+    },
+    "Status": {
+      "select": {
+        "options": [
+          {"name": "Planned", "color": "blue"},
+          {"name": "In Progress", "color": "yellow"},
+          {"name": "Done", "color": "green"}
+        ]
+      }
+    },
+    "Owner": {
+      "select": {
+        "options": [
+          {"name": "Farhan", "color": "purple"},
+          {"name": "Anisha ji", "color": "pink"},
+          {"name": "Intern", "color": "gray"}
+        ]
+      }
+    },
+    "Event Type": {
+      "select": {
+        "options": [
+          {"name": "Workshop", "color": "blue"},
+          {"name": "Open Mic", "color": "orange"},
+          {"name": "Secret Center", "color": "red"},
+          {"name": "MUN", "color": "green"}
+        ]
+      }
+    },
+    "Notes": {
+      "rich_text": {}
+    }
+  }
+}

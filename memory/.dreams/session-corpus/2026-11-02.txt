@@ -1,0 +1,14 @@
+[main/sessions/main/b152b8b6-6d28-46a4-9312-4910cb797883#L5] User: [Chat messages since your last reply - for context] User: hi Assistant: *(stopped)* User: hi User: hi Assistant: Hey! How can I help you today? User: go throug my files in obsidian and tell me what nexus is Assistant: Based on my search through your Obsidian vaults, **NEXUS
+[main/sessions/main/b152b8b6-6d28-46a4-9312-4910cb797883#L5] User: (clean, no `-dirty` suffix) | | **Installed at** | `C:\Users\farha\AppData\Local\NEXUS\nexus-desktop.exe` | | **Repo** | Private: `github.com/frhn9204-creator/nexus` (61 commits, CI green) | --- ### Key Features (Shipped & Verified) - **Email** — Full Gmail framework: Compo
+[main/sessions/main/b152b8b6-6d28-46a4-9312-4910cb797883#L5] User: gets live context - **Design** — Prussian palette, Atlas layout (1200px work region at 1440), control radius 4px, platform-coloured messaging rows --- ### Vault Locations | Vault | Path | Purpose | |-------|------|---------| | **NEXUS-vault** | `D:\NEXUS-vault` | Authoritat
+[main/sessions/main/b152b8b6-6d28-46a4-9312-4910cb797883#L5] User: broader UX issues remain 2. **Flash of extra windows on launch** — fixed in code (build hidden → park off-screen → then show), awaiting your verification 3. **Google OAuth consent screen stuck on "Testing"** — expires refresh tokens after 7 days; must set to "In production"
+[main/sessions/main/b152b8b6-6d28-46a4-9312-4910cb797883#L5] User: pdf of it User: make a pdf of all the info of nexus Assistant: Done! The PDF has been created at: **`D:\Covlnt Exports\nexus-report.pdf`** (103 KB) It contains the full NEXUS overview with all the details we discussed — core identity, key features, vault locations, current 
+[main/sessions/main/b152b8b6-6d28-46a4-9312-4910cb797883#L6] Assistant: Hey! What's up?
+[main/sessions/main/2ed03e9c-e9b9-4473-b3e4-039506329152#L5] User: Reply with exactly OK.
+[main/sessions/main/2ed03e9c-e9b9-4473-b3e4-039506329152#L6] Assistant: OK
+[main/sessions/main/86278e33-ec97-42f3-950a-22fb63c80b64#L5] User: Reply with exactly OK. Do not use tools.
+[main/sessions/main/86278e33-ec97-42f3-950a-22fb63c80b64#L6] Assistant: OK.
+[main/sessions/main/97be628d-ec8a-424e-8b00-050c704b5662#L5] User: Reply with exactly OK.
+[main/sessions/main/97be628d-ec8a-424e-8b00-050c704b5662#L6] Assistant: OK.
+[main/sessions/main/a3e53e50-09f7-40b0-9038-38031d1aa486#L5] User: Reply with exactly OK.
+[main/sessions/main/a3e53e50-09f7-40b0-9038-38031d1aa486#L6] Assistant: OK.

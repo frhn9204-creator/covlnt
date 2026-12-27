@@ -1,0 +1,27 @@
+[main/sessions/main/0f5b876c-7dc8-4b42-8a88-fbed99f95946#L6] User: Use your shell tool to run ls in the workspace, then reply with only the number of entries.
+[main/sessions/main/292acdec-d312-44ec-9a69-f7718f987283#L6] User: Use your shell tool to run ls in the workspace, then reply with only the number of entries.
+[main/sessions/main/292acdec-d312-44ec-9a69-f7718f987283#L12] Assistant: 83
+[main/sessions/main/36057f5e-6750-4a1f-9693-37cd008107d3#L6] User: Use your shell tool to run ls in the workspace, then reply with only the number of entries.
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1066] Assistant: Model switched from xkiro/cohere/command-a-plus to google-direct/gemini-3-flash-preview (server_error).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1090] Assistant: Model switched from google-direct/gemini-3-flash-preview to nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b (rate_limit).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1108] Assistant: Model switched from nvidia-free/nvidia/nemotron-3.5-super-vl-120b-a12b to google-direct/gemini-3-flash-preview (server_error).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1132] Assistant: Model switched from google-direct/gemini-3-flash-preview to nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b (rate_limit).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1150] Assistant: Model switched from nvidia-free/nvidia/nemotron-3.5-super-vl-120b-a12b to google-direct/gemini-3-flash-preview (server_error).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1174] Assistant: Model switched from google-direct/gemini-3-flash-preview to nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b (rate_limit).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1192] Assistant: Model switched from nvidia-free/nvidia/nemotron-3.5-super-vl-120b-a12b to google-direct/gemini-3-flash-preview (server_error).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1216] Assistant: Model switched from google-direct/gemini-3-flash-preview to nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b (rate_limit).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1234] Assistant: Model switched from nvidia-free/nvidia/nemotron-3.5-super-vl-120b-a12b to google-direct/gemini-3-flash-preview (server_error).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1258] Assistant: Model switched from google-direct/gemini-3-flash-preview to nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b (rate_limit).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1277] Assistant: Model switched from nvidia-free/nvidia/nemotron-3.5-super-vl-120b-a12b to google-direct/gemini-3-flash-preview (server_error).
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1301] Assistant: Model switched from google-direct/gemini-3-flash-preview to nvidia-free/nvidia/nemotron-3.5-lightning-30b-a3b (rate_limit).
+[main/sessions/main/d28d86e2-fef0-41a6-9fc1-481869911f22#L6] User: Use your web search tool to search for OpenClaw 2026.12.8 release notes and reply with the title of the first result only.
+[main/sessions/main/d28d86e2-fef0-41a6-9fc1-481869911f22#L28] Assistant: The title of the first result is "v2026.12.8".
+[main/sessions/main/d42f3c64-4712-4fd0-a1cb-f6a75d88713c#L6] User: Use your shell tool to run ls in the workspace, then reply with only the number of entries.
+[main/sessions/main/d42f3c64-4712-4fd0-a1cb-f6a75d88713c#L12] Assistant: 103
+[main/sessions/main/df123865-50fd-4c75-b7f1-30ea07a84f02#L6] User: Reply with exactly: CUTOVER_OK
+[main/sessions/main/df123865-50fd-4c75-b7f1-30ea07a84f02#L9] Assistant: CUTOVER_OK
+[main/sessions/main/f67e88cb-a5d7-4d5b-87a4-388ec50fea12#L6] User: Reply with exactly: KILO_OK
+[main/sessions/main/f67e88cb-a5d7-4d5b-87a4-388ec50fea12#L9] Assistant: KILO_OK
+[main/sessions/main/f864c97a-8c22-4427-a095-945c426c9806#L6] User: Use web_search to search for OpenClaw DuckDuckGo search docs. Reply with only the URL of the first result.
+[main/sessions/main/f864c97a-8c22-4427-a095-945c426c9806#L29] Assistant: It seems there is an issue with the web search provider configuration. I will try an alternative approach to find the documentation for OpenClaw's web search functionality. Let me attempt to fetch the documentation directly from the OpenClaw documentation site.
+[main/sessions/main/f864c97a-8c22-4427-a095-945c426c9806#L33] Assistant: Here is the URL for the OpenClaw web search documentation: https://docs.openclaw.ai/tools/web

@@ -1,0 +1,8 @@
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L283] User: /model default -s
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L289] Assistant: Model reset to default: **`google/gemini-3.6-flash`** (with `google/gemini-3.7-flash` fallback). **Current Session Status:** - **Model:** `google/gemini-3.6-flash` - **Context Usage:** ~90k / 1.0M tokens (9%) - **Status:** Active & Ready
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L290] User: Reply with exactly: MAIN-OMNIROUTE-OK
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L291] Assistant: MAIN-OMNIROUTE-OK
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L293] User: /model default -s
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L294] Assistant: Model is already on default. Here's the current status: - **Model:** `google/gemini-3.6-flash` - **Fallback:** `google/gemini-3.7-flash` - **Auth:** api-key (google:default) - **Context:** ~90k / 1.0M tokens (9%) Everything's good — you're running on the default model.
+[main/sessions/main/cae3ac81-18a9-43a6-aa42-f49b576e53b8#L190] User: Reply with exactly: UI-OMNIROUTE-OK
+[main/sessions/main/cae3ac81-18a9-43a6-aa42-f49b576e53b8#L192] Assistant: UI-OMNIROUTE-OK

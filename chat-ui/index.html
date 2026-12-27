@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Assistant</title>
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦞</text></svg>" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="avatar">🦞</div>
+        <div class="brand-text">
+          <div class="name">My Assistant</div>
+          <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">connecting…</span></div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-clear" class="ghost" title="Clear this chat">Clear</button>
+      </div>
+    </header>
+
+    <main class="chat" id="chat" aria-live="polite"></main>
+
+    <div class="suggestions" id="suggestions">
+      <button class="chip" data-q="What can you do?">What can you do?</button>
+      <button class="chip" data-q="How much storage is left on my PC?">Check disk space</button>
+      <button class="chip" data-q="Remind me to drink water every 2 hours">Set a reminder</button>
+      <button class="chip" data-q="Generate an image of a sunset over the ocean">Make an image</button>
+    </div>
+
+    <footer class="composer">
+      <textarea id="input" rows="1" placeholder="Message your assistant… (Enter to send, Shift+Enter for new line)"></textarea>
+      <button id="send" class="send" title="Send">➤</button>
+    </footer>
+  </div>
+
+<script src="app.js"></script>
+</body>
+</html>

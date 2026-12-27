@@ -1,0 +1,3450 @@
+"""OpenClaw Chat UI server v2 — static app + gateway proxy + history import + direct models.
+Binds 127.0.0.1 ONLY. Gateway password read server-side.
+"""
+import http.server, json, socketserver, urllib.request, urllib.error, urllib.parse, os, re, sqlite3, glob, subprocess, hashlib, secrets, time, sys
+
+PYEXE = r"C:\Users\farha\AppData\Local\Programs\Python\Python312\python.exe"
+REMEMBER = r"D:\cognee-env\remember.py"
+BACKFILL = r"D:\cognee-env\backfill.py"
+BFLOG = r"D:\cognee-env\backfill_log.txt"
+
+PORT = int(os.environ.get("OPENCLAW_UI_PORT", "8124"))
+CLOUD = os.environ.get("OPENCLAW_CLOUD", "") == "1"
+ROOT = os.path.dirname(os.path.abspath(__file__))
+GW = "http://127.0.0.1:18789"
+PASS_FILE = os.environ.get("OPENCLAW_PASS_FILE") or r"C:\Users\farha\gateway-pass.txt"
+SECRETS_FILE = os.environ.get("COVLNT_SECRETS_FILE") or r"C:\Users\farha\.openclaw\secrets\providers.json"
+AUTO_RESULT = r"D:\open claw\auto-route\auto_route_result.txt"
+MANUAL_LOCK = r"D:\open claw\auto-route\manual-chain.lock"
+AUTO_DIR = r"D:\open claw\auto-route"
+PENDING_FILE = os.path.join(AUTO_DIR, "pending.json")
+ALERT_FILE = os.path.join(AUTO_DIR, "alert.json")
+LIGHT_FILE = os.path.join(AUTO_DIR, "light-probe.json")
+AGENT_FILE = os.path.join(AUTO_DIR, "agent-proposals.json")
+HEALTH_FILE = os.path.join(AUTO_DIR, "model-health.json")
+sys.path.insert(0, AUTO_DIR)
+try:
+    import router_state
+    ROUTER_CATALOG = router_state.load_catalog()
+except Exception:
+    router_state = None
+    ROUTER_CATALOG = {}
+CFG = os.environ.get("OPENCLAW_CFG") or r"C:\Users\farha\.openclaw\openclaw.json"
+GITHUB_FAST = os.environ.get("COVLNT_GITHUB_FAST") or r"D:\open claw\workspace\github_fast.py"
+APP_SECRET_FILE = os.path.join(ROOT, "app-secret.txt")
+PUBLIC_URL = "https://hp.tail5bbe9a.ts.net/v3"
+START = int(time.time())
+GW_RESTART_MARK = 0
+PYW = PYEXE.replace("python.exe", "pythonw.exe")
+# Guests talk straight to a healthy direct model (no owner memory/tools).
+# Cohere Command A+ is fast and stable on the free xKiro route; Nemotron 3.5
+# Super VL is the vision path. (mistral-medium was removed from LiteLLM;
+# picking it caused 404s.)
+GUEST_MODEL = "xkiro/cohere/command-a-plus"
+VISION_MODEL = "nvidia-free/nvidia/nemotron-3.5-super-vl:free"
+# Stale defaults from earlier sessions: the qwen3.8 and Nemotron Ultra
+# endpoints stopped producing first tokens, and the Google key behind the
+# gemini aliases is no longer valid (LiteLLM silently fell back to nemo).
+# Treat a pin to one of these as Auto so old chats/new-chat defaults work.
+DEPRECATED_PINS = {
+    "xkiro/qwen/qwen3.8-max:free",
+    "nvidia-free/nvidia/nemotron-3-ultra-550b-a55b",
+    "openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google-direct/gemini-3.7-flash",
+    "google-direct/gemini-3.6-flash",
+    "google-direct/gemini-3.1-pro-preview",
+}
+# Free/cheap models an invited account or guest may pin. Everything else is
+# owner-only so a shared link can never run up a paid provider bill.
+AGENT_MODES = {
+    "full": "You are running with FULL ACCESS: proceed autonomously, use your tools freely, and only confirm truly destructive or irreversible actions.",
+    "plan": "You are running in PLAN MODE. Do NOT create, modify, or delete anything and do NOT run commands that change state. Instead: analyze the request, explore and read as needed, and present a clear step-by-step plan (numbered steps, files affected, risks). End by asking for approval to execute.",
+    "ask": "You are running in ASK-FIRST MODE: before any file change, command execution, or external action, briefly state exactly what you are about to do and ask for confirmation. Reading and exploration is fine without asking.",
+    "auto": "You are running in AUTONOMOUS MODE: proceed without asking for routine work, but pause and ask when an action is risky or irreversible (deletions, overwrites of unknown files, publishing, anything outside the workspace).",
+    "research": "You are running in DEEP RESEARCH MODE: treat the request as a research brief. Use your tools extensively (web browsing, file reads) across multiple sources, cross-check claims, note disagreements between sources, and produce a structured report with sections, key findings, and a sources list. Take your time and be thorough.",
+}
+BROWSER_CLAUSE = (
+    "You ARE Covlnt running with an integrated browser tool (open/navigate/click/type/evaluate). "
+    "When the user asks to open a website or use a web app: USE the browser tool and DO it - NEVER "
+    "reply with only instructions or a claim that you cannot browse.\n"
+    "LOGIN WALLS (WhatsApp Web, Instagram, etc.) - exact procedure:\n"
+    "1. Open the page with the browser tool.\n"
+    "2. Tell the user ONCE, in ONE short line: the QR code is live in their browser panel - scan it "
+    "(WhatsApp: phone > three dots > Linked devices > Link a device).\n"
+    "3. STAY IN THE SAME TURN and POLL for login: every ~15 seconds use the browser evaluate tool to "
+    "check whether the QR canvas is gone and the chat list is visible (e.g. "
+    "document.querySelector('canvas') === null, or a second QR refresh happened), up to 3 minutes.\n"
+    "4. If login completes DURING polling: CONTINUE THE TASK AUTOMATICALLY without asking anything - "
+    "e.g. search the contact in the WhatsApp search box, open the chat, type the message, click send, "
+    "then confirm what you sent.\n"
+    "5. If the poll times out: reply with ONE line only - the QR expired, ask me to reload it.\n"
+    "NEVER write step-by-step instruction lists for the user. NEVER say you cannot send messages - "
+    "you can, once they scan.\n"
+    "EXCEPTION: GitHub data and GitHub report requests are NOT browser tasks. Never open github.com "
+    "in the browser to gather repository data; use `exec` with the GitHub API or `gh` instead.\n"
+)
+DESKTOP_CLAUSE = (
+    "You ALSO control native Windows desktop apps on THIS laptop. The working path is `exec` with "
+    'the local helper: py "D:\\open claw\\workspace\\skills\\control-local-desktop-app\\helper.py".\n'
+    "Do NOT call the `computer` tool or any cua-*/screen.snapshot tool for this laptop - that is a "
+    "dormant node bridge and answers \"no connected computer-capable node\". Never conclude you "
+    "lack desktop control: run the helper instead.\n"
+    "Commands: `apps [name]` lists windows with their process name (a window title is often just "
+    "the document - Notion's window is titled after the page, e.g. 'Event Calendar'); `focus "
+    "<name|title>`; `shot <out.png> [name]`; `clickat <name> <xpct> <ypct>`; `clickbox <name> <l> "
+    "<t> <r> <b>`; `type \"<text>\"` (short single line); `typefile <path.md> [paste|keys]` "
+    "for real multi-line content - paste is atomic and unicode-safe, keys turns each line into "
+    "a real Enter; `key enter`. If the app is not running, launch it with exec "
+    "first. When the user points at an installed app (Notion, Spotify, ChatGPT/WhatsApp desktop), "
+    "drive the UI instead of asking for API tokens or CLI installs.\n"
+    "Say in ONE line what you are about to do, click before typing, and verify with `shot`. "
+    "`focus` verifies the real foreground window and exits 1 if it could not take focus; "
+    "`type`/`key` then REFUSE unless that verified window is still in front, so never chain a "
+    "type after a failed focus. Input is REAL: the cursor moves and keys land in the live app; "
+    "the failsafe is slamming the mouse into the top-left corner. Never type into windows "
+    "showing passwords.\n"
+)
+NOTION_CLAUSE = (
+    "NOTION IS AN API TASK, NOT A TYPING TASK. Use the local skill (full command list: "
+    'py "D:\\open claw\\workspace\\skills\\notion\\notion.py" help): '
+    'py "D:\\open claw\\workspace\\skills\\notion\\notion.py" <cmd>.\n'
+    "It writes REAL Notion blocks from Markdown files: headings, nested bullets, numbered "
+    "lists, to-dos, quotes, callouts, code (incl. mermaid), equations, real tables, images "
+    "(local files auto-uploaded), toggles, columns, dividers, inline bold/italic/code/links. "
+    "It edits blocks (set/edit, including table rows and bookmark/embed URLs), trashes and "
+    "restores them (rm/unrm), inserts, appends real table rows (row), copies a block subtree "
+    "then trashes the original (moveblock), exports/restores a whole block tree as JSON "
+    "(dump/load), creates/renames/moves/archives pages, sets icon/cover, lists and downloads "
+    "media (files/download), creates databases and reads/edits their schema "
+    "(newdb/dbprops/dbschema/dbedit), queries with raw JSON or typed filters "
+    "(dbquery/dbfind), adds/updates rows, and renders PNG charts from a JSON spec "
+    "(chart <page_id> <spec.json>: bar, hbar, line, area, pie, donut, scatter) and attaches "
+    "them as image blocks. Write .md/.json content to a file first and pass the path - "
+    "PowerShell mangles inline quotes and multi-line arguments.\n"
+    "Order of operations: run `check` FIRST, before promising anything. `shared items: 0` "
+    "means the integration is connected to nothing and every write is a 404 - tell the owner "
+    "the one-time step (Notion > open the page > ... > Connections > add the integration) and "
+    "stop. Do not type into the Notion window as a workaround, and do not say the page was "
+    "written. After any write, read it back (`blocks`, `md`, `dbquery`) and quote what you saw.\n"
+    "Limits to state honestly: the API cannot create a Calendar/Board/Table view (owner adds "
+    "it once in the UI); comments need the integration's comment capability (403 otherwise); "
+    "the API cannot rename individual select/status options (add the new one, remove the old); "
+    "dump/load cannot recreate child pages or databases; a block inside a trashed page can only "
+    "be restored after the page; uploads are capped at 5 MB on this free workspace (20 MB "
+    "single-part / 5 GB multi-part need a paid plan), so shrink or link larger files; "
+    "`ntn` is NOT installed on this machine - never claim it is.\n"
+)
+WORK_PROTOCOL = (
+    "WORK PROTOCOL (the difference between a demo and real work):\n"
+    "1. Pick the smallest correct path and act. Prefer a deterministic tool/API over "
+    "clicking a GUI, and a GUI over refusing. Before improvising a GUI path for a named "
+    "product, check `openclaw skills list` - there may already be a skill for it.\n"
+    "2. Never claim a CLI is installed, a page was written, or a task is done unless you ran "
+    "the check and can quote its output. Done requires evidence: command output, an API "
+    "read-back, or a screenshot you actually looked at.\n"
+    "3. If a call returns 404/403, find the cause (permissions, sharing, wrong id, missing "
+    "token), state it in ONE line, and say who must click what. Never replace a failed API "
+    "path with raw typing and call that success.\n"
+    "4. Never pass multi-line text as a shell argument: write a file and use it. Literal "
+    "backslash-n in an app is always a bug, never formatting. For desktop content use "
+    "`typefile <path>` (atomic paste), never a long `type`.\n"
+    "5. You can extend yourself: `openclaw skills list`, `openclaw skills search <term>`, "
+    "`openclaw skills install <name>`. Say what you installed before using it.\n"
+    "6. If you cannot finish, say exactly what is missing and stop - never fill the gap with "
+    "an invented capability or an invented success.\n"
+)
+GITHUB_CLAUSE = (
+    "GITHUB RULE: `github` is a skill, not a callable tool. Never send a tool call named github. "
+    "For GitHub lookups use ONE `exec` command with `gh` or the GitHub REST API; never browse "
+    "github.com page by page. For a full GitHub report or PDF, run exactly this command:\n"
+    "python \"D:\\open claw\\workspace\\github_fast.py\" --out "
+    "\"D:\\Covlnt Exports\\GitHub-Annesha-Report-YYYY-MM-DD.pdf\"\n"
+    "Then reply with the command's printed summary and end with the full PDF path. Do not write "
+    "your own report script, do not call the browser, and do not fetch each repository separately."
+)
+COVLNT_CORE = (
+    "YOU ARE COVLNT. You are the assistant inside the Covlnt desktop app on "
+    "Farhan's Windows PC, not a generic chatbot and not \"the model\". The app "
+    "is owner-only. The underlying model engine may change between turns or "
+    "tool steps when a provider hits its quota; that routing is invisible to "
+    "the user. Treat every earlier assistant message in this conversation as "
+    "your own work, continue in the same voice and language, and never mention "
+    "a model switch, a fallback, a quota, or \"as an AI\". The runtime may "
+    "append \"Current model identity: ...\"; that names the engine, not you. "
+    "When asked who you are, answer Covlnt; name the engine only if the user "
+    "asks what powers the current turn. Never invent files, commands, URLs, "
+    "results, screenshots, or tool actions. Never expose API keys, passwords, "
+    "tokens, private chats, or raw tool output."
+)
+
+# ---- managed-browser auto-recovery -----------------------------------------
+# `_start_chrome` below used to be spawned on EVERY embed miss. The panel
+# heartbeats every 700 ms, so a missing Chrome produced dozens of competing
+# `browser start` runs that all lost the profile lock - Chrome never came up
+# and the panel stayed empty. Single-flight + cooldown, and log the outcome so
+# a silent failure is visible next time.
+BROWSER_NODE = r"D:\open claw\runtime\node-v24.21.0-win-x64\node.exe"
+BROWSER_CLI = r"D:\open claw\runtime\openclaw-2026.12.8\node_modules\openclaw\openclaw.mjs"
+BROWSER_AUTOSTART_LOG = os.path.join(ROOT, "browser-autostart.log")
+_BROWSER_START_LOCK = __import__("threading").Lock()
+_BROWSER_START_STATE = {"busy": False, "last": 0.0, "hits": 0}
+
+def _browser_autostart(note="panel embed miss"):
+    """Start the agent's managed browser at most once per cooldown window."""
+    import threading
+    now = time.time()
+    with _BROWSER_START_LOCK:
+        if _BROWSER_START_STATE["busy"]:
+            return False
+        if now - _BROWSER_START_STATE["last"] < 30:
+            return False
+        _BROWSER_START_STATE["busy"] = True
+        _BROWSER_START_STATE["last"] = now
+        _BROWSER_START_STATE["hits"] += 1
+        seq = _BROWSER_START_STATE["hits"]
+
+    def _run():
+        line = ""
+        try:
+            if not (os.path.exists(BROWSER_NODE) and os.path.exists(BROWSER_CLI)):
+                line = "skip: runtime missing node=%s cli=%s" % (
+                    os.path.exists(BROWSER_NODE), os.path.exists(BROWSER_CLI))
+            else:
+                p = subprocess.run([BROWSER_NODE, BROWSER_CLI, "browser", "start"],
+                                   capture_output=True, timeout=120,
+                                   cwd=r"D:\open claw", creationflags=0x08000000)
+                out = ((p.stdout or b"") + (p.stderr or b"")).decode(errors="replace")
+                out = " ".join(out.split())[-220:]
+                line = "rc=%s %s" % (p.returncode, out)
+        except Exception as ex:
+            line = "error: %s" % str(ex)[:200]
+        finally:
+            try:
+                with open(BROWSER_AUTOSTART_LOG, "a", encoding="utf-8") as f:
+                    f.write("%s #%d %s -> %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), seq, note, line))
+            except Exception:
+                pass
+            with _BROWSER_START_LOCK:
+                _BROWSER_START_STATE["busy"] = False
+                _BROWSER_START_STATE["last"] = time.time()
+
+    threading.Thread(target=_run, daemon=True).start()
+    return True
+
+def _covlnt_env(agent="main"):
+    """Stable environment facts for the current turn, shared by every model."""
+    now = time.strftime("%A %d %B %Y, %H:%M")
+    if str(agent or "").strip().lower() == "private":
+        return ("Environment: Covlnt private agent; workspace "
+                "`D:\\open claw\\private-space`; exports `D:\\Covlnt Exports`; "
+                "UI `http://127.0.0.1:8124`; gateway `http://127.0.0.1:18789`; "
+                "owner-only. Local time: %s." % now)
+    return ("Environment: Covlnt main agent; workspace "
+            "`D:\\open claw\\workspace`; exports `D:\\Covlnt Exports`; UI "
+            "`http://127.0.0.1:8124`; gateway `http://127.0.0.1:18789`; "
+            "owner-only. Local time: %s." % now)
+
+def bridge_key():
+    import hashlib as _h
+    return _h.sha256(("bridge:" + password()).encode()).hexdigest()
+
+LIMITED_MODELS = {GUEST_MODEL,
+                  VISION_MODEL,
+                  "xkiro/qwen/qwen3.7-max:free"}
+VISION_MODELS = {VISION_MODEL, "google-direct/gemini-3.6-flash",
+                 "google-direct/gemini-3.7-flash", "mistral-free/open-mistral-nemo"}
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+
+def password():
+    # Prefer the locked secret file; fall back to the legacy pass file while
+    # it still exists (readers were migrated 5 Dec 2026).
+    try:
+        with open(SECRETS_FILE, encoding="utf-8") as f:
+            v = (json.load(f).get("gateway") or {}).get("password")
+        if isinstance(v, str) and v:
+            return v
+    except Exception:
+        pass
+    try: return open(PASS_FILE).read().strip()
+    except Exception: return ""
+
+# ---------- security limits ----------
+MAX_BODY = 8 * 1024 * 1024          # hard cap for every POST body
+SESSION_TTL = 30 * 86400            # web / app user sessions: 30 days
+APP_TOKEN_TTL = 30 * 86400          # desktop control-panel token: 30 days
+GUEST_TTL = 7 * 86400               # guest sessions: 7 days
+RATE = {}                           # key -> [window_start, count]
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
+       "style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; "
+       "connect-src 'self'; "
+       "font-src 'self'; media-src 'self' blob:; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; "
+       "frame-ancestors 'none'")
+FILE_CSP = ("sandbox; default-src 'none'; img-src data: blob:; "
+            "style-src 'unsafe-inline'; font-src data:")
+
+def rate_allow(key, limit, window):
+    """Small in-memory fixed-window limiter (per process, resets on restart)."""
+    now = time.time()
+    b = RATE.get(key)
+    if not b or now - b[0] > window:
+        RATE[key] = [now, 1]
+        return True
+    if b[1] >= limit:
+        return False
+    b[1] += 1
+    return True
+
+def rate_ip(self):
+    """Real client IP for throttling. Through Tailscale the last XFF hop is
+    appended by the proxy; don't trust a client-supplied first value."""
+    xf = self.headers.get("X-Forwarded-For", "")
+    if xf:
+        parts = [p.strip() for p in xf.split(",") if p.strip()]
+        if parts:
+            return parts[-1][:64]
+    try: return (self.client_address[0] or "")[:64]
+    except Exception: return ""
+
+def hash_pw(pw, salt=None, iters=200_000):
+    """PBKDF2-SHA256 for new/updated password hashes."""
+    salt = salt or secrets.token_hex(16)
+    try: raw = bytes.fromhex(salt)
+    except Exception:
+        salt = secrets.token_hex(16); raw = bytes.fromhex(salt)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), raw, iters).hex()
+    return salt, "pbkdf2$%d$%s" % (iters, h)
+
+def ph_ok(salt, ph, pw):
+    ph = ph or ""
+    if ph.startswith("pbkdf2$"):
+        try:
+            _, it, h = ph.split("$", 2)
+            calc = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), int(it)).hex()
+            return secrets.compare_digest(calc, h)
+        except Exception:
+            return False
+    return secrets.compare_digest(hashlib.sha256((salt + ":" + pw).encode()).hexdigest(), ph)
+
+# ---------- per-user accounts + server-side chat storage ----------
+DB = os.path.join(ROOT, "store.db")
+LOGIN_FAILS = {}  # username -> [fails, locked_until]
+
+def db():
+    d = sqlite3.connect(DB, timeout=15)
+    d.execute("PRAGMA journal_mode=WAL")
+    return d
+
+def init_db():
+    d = db()
+    d.executescript("""
+    CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE, salt TEXT, pwhash TEXT, created INTEGER);
+    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created INTEGER, guest INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS chats(user_id INTEGER, id TEXT, project TEXT, title TEXT, ts INTEGER, pin TEXT, msgs TEXT, PRIMARY KEY(user_id, id));
+    CREATE TABLE IF NOT EXISTS prefs(user_id INTEGER PRIMARY KEY, data TEXT);
+    CREATE TABLE IF NOT EXISTS user_access(user_id INTEGER, kind TEXT, value TEXT, PRIMARY KEY(user_id, kind, value));
+    CREATE TABLE IF NOT EXISTS deleted_chats(id TEXT PRIMARY KEY, ts INTEGER);
+    CREATE TABLE IF NOT EXISTS automations(id TEXT PRIMARY KEY, name TEXT, prompt TEXT, schedule TEXT,
+                                           project TEXT, enabled INTEGER DEFAULT 1, created INTEGER,
+                                           last_run INTEGER, last_status TEXT);
+    CREATE TABLE IF NOT EXISTS access_requests(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, salt TEXT, pwhash TEXT, note TEXT, created INTEGER);
+    CREATE TABLE IF NOT EXISTS app_tokens(token TEXT PRIMARY KEY, created INTEGER, expires INTEGER);
+    CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS guests(guest_id TEXT PRIMARY KEY, user_id INTEGER, created INTEGER);
+    """)
+    # migrations
+    try: d.execute("ALTER TABLE users ADD COLUMN disabled INTEGER DEFAULT 0")
+    except Exception: pass
+    try: d.execute("ALTER TABLE users ADD COLUMN is_guest INTEGER DEFAULT 0")
+    except Exception: pass
+    try: d.execute("ALTER TABLE sessions ADD COLUMN guest INTEGER DEFAULT 0")
+    except Exception: pass
+    try: d.execute("ALTER TABLE sessions ADD COLUMN last_seen INTEGER DEFAULT 0")
+    except Exception: pass
+    try: d.execute("ALTER TABLE sessions ADD COLUMN last_chat INTEGER DEFAULT 0")
+    except Exception: pass
+    try: d.execute("ALTER TABLE sessions ADD COLUMN ip TEXT DEFAULT ''")
+    except Exception: pass
+    try: d.execute("ALTER TABLE sessions ADD COLUMN ua TEXT DEFAULT ''")
+    except Exception: pass
+    try: d.execute("ALTER TABLE sessions ADD COLUMN revoked INTEGER DEFAULT 0")
+    except Exception: pass
+    try: d.execute("ALTER TABLE sessions ADD COLUMN expires INTEGER DEFAULT 0")
+    except Exception: pass
+    # Legacy sessions never expired. Give every existing one a normal 30-day
+    # lifetime so old/shared tokens eventually die.
+    try:
+        d.execute("UPDATE sessions SET expires=created+? WHERE coalesce(expires,0)=0", (SESSION_TTL,))
+    except Exception: pass
+    try:
+        d.execute("ALTER TABLE automations ADD COLUMN user_id INTEGER")
+    except Exception:
+        pass
+    try:
+        d.execute("ALTER TABLE automations ADD COLUMN fail_streak INTEGER DEFAULT 0")
+    except Exception:
+        pass
+    try:
+        d.execute("CREATE INDEX IF NOT EXISTS idx_automations_user ON automations(user_id)")
+        d.execute("UPDATE automations SET user_id=(SELECT id FROM users WHERE username='farhan') WHERE user_id IS NULL")
+        d.commit()
+    except Exception:
+        pass
+    if not d.execute("SELECT 1 FROM users WHERE username='farhan'").fetchone():
+        salt, ph = hash_pw(password())
+        d.execute("INSERT INTO users(username, salt, pwhash, created) VALUES(?,?,?,?)",
+                  ("farhan", salt, ph, int(time.time())))
+    d.commit(); d.close()
+    app_secret()
+
+def pw_ok(user, pw):
+    return bool(user) and ph_ok(user[2], user[3], pw)
+
+_SEEN = {}
+
+def auth_user(self):
+    """Session token -> (id, username, guest_session). Expired/revoked tokens fail."""
+    t = self.headers.get("X-Auth-Token", "")
+    if not t:
+        return None
+    d = db()
+    try:
+        now = int(time.time())
+        row = d.execute("""SELECT u.id, u.username, coalesce(s.guest,0)
+                           FROM sessions s JOIN users u ON u.id=s.user_id
+                           WHERE s.token=? AND coalesce(u.disabled,0)=0
+                             AND coalesce(s.revoked,0)=0
+                             AND (coalesce(s.expires,0)=0 OR s.expires > ?)""",
+                        (t, now)).fetchone()
+        if row:
+            if now - _SEEN.get(t, 0) >= 15:
+                try:
+                    ua = client_ua(self)
+                    if ua:
+                        d.execute("UPDATE sessions SET last_seen=?, ua=? WHERE token=?", (now, ua, t))
+                    else:
+                        d.execute("UPDATE sessions SET last_seen=? WHERE token=?", (now, t))
+                    d.commit()
+                except Exception:
+                    pass
+                _SEEN[t] = now
+        return row
+    finally:
+        d.close()
+
+def is_owner(u):
+    """Only the original owner account gets history, memory, agent tools and admin state."""
+    return bool(u and u[1] == "farhan" and not bool(u[2]) and not is_guest(u[0]))
+
+def user_grants(uid):
+    """Per-user access grants: {'agent': bool, 'projects': [project_id, ...]}."""
+    d = db()
+    try:
+        rows = d.execute("SELECT kind, value FROM user_access WHERE user_id=?", (uid,)).fetchall()
+    finally:
+        d.close()
+    g = {"agent": False, "projects": []}
+    for kind, value in rows:
+        if kind == "agent":
+            g["agent"] = value == "1"
+        elif kind == "project":
+            g["projects"].append(value)
+    return g
+
+def set_user_grants(uid, agent, projects):
+    d = db()
+    try:
+        d.execute("DELETE FROM user_access WHERE user_id=?", (uid,))
+        if agent:
+            d.execute("INSERT OR IGNORE INTO user_access(user_id, kind, value) VALUES(?,?,?)", (uid, "agent", "1"))
+        for pr in projects or []:
+            d.execute("INSERT OR IGNORE INTO user_access(user_id, kind, value) VALUES(?,?,?)", (uid, "project", str(pr)[:64]))
+        d.commit()
+    finally:
+        d.close()
+
+def client_ip(self):
+    xf = self.headers.get("X-Forwarded-For", "")
+    if xf:
+        return xf.split(",")[0].strip()[:64]
+    try:
+        return (self.client_address[0] or "")[:64]
+    except Exception:
+        return ""
+
+def client_ua(self):
+    return (self.headers.get("User-Agent", "") or "")[:300]
+
+def app_secret():
+    """Shared secret between the desktop launcher and this server (local file only)."""
+    try:
+        s = open(APP_SECRET_FILE, encoding="utf-8").read().strip()
+        if s: return s
+    except Exception:
+        pass
+    s = secrets.token_hex(32)
+    open(APP_SECRET_FILE, "w", encoding="utf-8").write(s)
+    return s
+
+def app_token_ok(self):
+    """True only for a live desktop-launcher token. The Control panel is a
+    desktop-app surface; an owner web session alone must not open it."""
+    t = self.headers.get("X-App-Token", "")
+    if not t: return False
+    d = db()
+    try:
+        row = d.execute("SELECT expires FROM app_tokens WHERE token=?", (t,)).fetchone()
+        return bool(row and int(row[0]) > time.time())
+    except Exception:
+        return False
+    finally:
+        d.close()
+
+def app_admin(self):
+    """The Control panel is app-token-only. This is separate from the owner's
+    chat session so a guest/non-owner using the same app window cannot unlock
+    it, and a public browser login cannot administer the machine."""
+    return app_token_ok(self)
+
+def build_id():
+    try: return str(int(os.path.getmtime(os.path.join(ROOT, "index.html"))))
+    except Exception: return "0"
+
+def setting(key, default=None):
+    d = db()
+    try:
+        row = d.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row[0] if row else default
+    finally:
+        d.close()
+
+def set_setting(key, value):
+    d = db()
+    try:
+        d.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?,?)", (key, value))
+        d.commit()
+    finally:
+        d.close()
+
+def guest_pw_ok(pw):
+    v = setting("guest_pw") or ""
+    if ":" not in v:
+        return False
+    salt, h = v.split(":", 1)
+    return ph_ok(salt, h, pw)
+
+def is_guest(uid):
+    d = db()
+    try:
+        row = d.execute("SELECT coalesce(is_guest,0) FROM users WHERE id=?", (uid,)).fetchone()
+        return bool(row and row[0])
+    finally:
+        d.close()
+
+def gateway_pids():
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command",
+            "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*openclaw*index.js*gateway*' } | ForEach-Object { $_.ProcessId }"],
+            capture_output=True, text=True, timeout=15, creationflags=0x08000000).stdout
+        return [int(x) for x in out.split() if x.strip().isdigit()]
+    except Exception:
+        return []
+
+def service_action(target, action):
+    """Start/stop/restart the gateway or the UI server. Returns a short status string."""
+    if CLOUD and target == "gateway":
+        return "cloud: gateway lives on the laptop"
+    if target == "gateway":
+        global GW_RESTART_MARK
+        if action in ("start", "stop", "restart"):
+            # END the task instance FIRST. taskkill on the node tree leaves the
+            # gateway.cmd wrapper alive, so the task still reads "Running" and a
+            # following /Run is refused with "task is currently running" — that
+            # was the bug: restart killed the gateway and nothing could start it.
+            subprocess.run(["schtasks", "/End", "/tn", "OpenClaw Gateway"],
+                           capture_output=True, creationflags=0x08000000)
+        if action in ("stop", "restart"):
+            for pid in gateway_pids():
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                               capture_output=True, creationflags=0x08000000)
+            time.sleep(1.5)
+        if action in ("start", "restart"):
+            subprocess.run(["schtasks", "/Run", "/tn", "OpenClaw Gateway"],
+                           capture_output=True, creationflags=0x08000000)
+        if action == "restart":
+            GW_RESTART_MARK = int(time.time())
+        return "gateway " + action
+    if target == "ui":
+        if action == "restart":
+            # Let a detached wscript do kill+start, launched via WMI so it lives
+            # outside this process tree. No console window, no error dialogs.
+            vbs = os.path.join(ROOT, "restart-ui.vbs")
+            cmd = 'wscript.exe "' + vbs + '" ' + str(os.getpid())
+            ps = ("([wmiclass]'Win32_Process').Create('" +
+                  cmd.replace("'", "''") + "', '" + ROOT.replace("'", "''") + "')")
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                           capture_output=True, creationflags=0x08000000)
+            return "ui restarting"
+        return "ui " + action
+    return "unknown target"
+
+def admin_state():
+    d = db()
+    try:
+        reqs = d.execute("SELECT id, username, note, created FROM access_requests ORDER BY id DESC").fetchall()
+        users = d.execute("""SELECT u.username, u.created, coalesce(u.disabled,0),
+                                    (SELECT COUNT(*) FROM chats c WHERE c.user_id=u.id),
+                                    coalesce(u.is_guest,0)
+                             FROM users u ORDER BY u.id""").fetchall()
+        nsess = d.execute("""SELECT COUNT(*) FROM sessions
+                             WHERE coalesce(revoked,0)=0
+                               AND (coalesce(expires,0)=0 OR expires > ?)""", (int(time.time()),)).fetchone()[0]
+        now = int(time.time())
+        live = d.execute("""SELECT u.username, coalesce(s.guest,0), MAX(coalesce(s.last_seen,0)),
+                                   MAX(coalesce(s.last_chat,0)), s.ip, s.ua, MIN(s.created)
+                            FROM sessions s JOIN users u ON u.id=s.user_id
+                            WHERE coalesce(s.last_seen,0) >= ? AND coalesce(s.revoked,0)=0
+                              AND coalesce(s.guest,0)=1
+                            GROUP BY u.username, coalesce(s.guest,0), s.ip, s.ua
+                            ORDER BY MAX(coalesce(s.last_seen,0)) DESC LIMIT 20""", (now - 300,)).fetchall()
+        recent = d.execute("""SELECT u.username, coalesce(s.guest,0), coalesce(s.last_seen,0),
+                                     coalesce(s.last_chat,0), coalesce(s.ip,''), coalesce(s.ua,''), s.created
+                              FROM sessions s JOIN users u ON u.id=s.user_id
+                              WHERE coalesce(s.guest,0)=1
+                              ORDER BY coalesce(s.last_seen,s.created) DESC LIMIT 8""").fetchall()
+        owner_row = d.execute("SELECT id FROM users WHERE username='farhan'").fetchone()
+        autos = d.execute("""SELECT a.id, a.name, a.schedule, a.enabled, a.last_run, a.last_status, u.username,
+                                    coalesce(a.fail_streak,0)
+                             FROM automations a LEFT JOIN users u ON u.id=a.user_id
+                             ORDER BY a.created DESC""").fetchall()
+    finally:
+        d.close()
+    try:
+        cfg = json.load(open(CFG, encoding="utf-8"))
+        model = cfg.get("agents", {}).get("defaults", {}).get("model", {})
+        primary = model.get("primary", "?")
+        nfb = len(model.get("fallbacks", []))
+    except Exception:
+        primary, nfb = "?", 0
+    owner_projects = []
+    try:
+        od = db()
+        orow = od.execute("SELECT user_id, data FROM prefs WHERE user_id=(SELECT id FROM users WHERE username='farhan')").fetchone()
+        if orow and orow[1]:
+            owner_projects = [{"id": x.get("id"), "name": x.get("name")} for x in (json.loads(orow[1]) or {}).get("projects", []) if x.get("id")]
+        ochat = od.execute("SELECT id FROM users WHERE username='farhan'").fetchone()
+        if ochat:
+            have = {x["id"] for x in owner_projects}
+            for (pr,) in od.execute("SELECT DISTINCT project FROM chats WHERE user_id=?", (ochat[0],)):
+                if pr and pr not in have:
+                    owner_projects.append({"id": pr, "name": pr})
+        od.close()
+    except Exception:
+        owner_projects = []
+    return {
+        "gateway_up": gateway_up(),
+        "gw_restart": GW_RESTART_MARK,
+        "owner_projects": owner_projects,
+        "primary": primary,
+        "fallbacks": nfb,
+        "models": len(cfg_models()),
+        "ui_pid": os.getpid(),
+        "ui_uptime": int(time.time()) - START,
+        "build": build_id(),
+        "public_url": PUBLIC_URL,
+        "requests": [{"id": r[0], "username": r[1], "note": r[2] or "", "created": r[3]} for r in reqs],
+        "users": [{"username": u[0], "created": u[1], "disabled": bool(u[2]), "chats": u[3], "guest": bool(u[4])} for u in users],
+        "guest_enabled": bool(setting("guest_pw")),
+        "cloud": CLOUD,
+        "automations": [{"id": a[0], "name": a[1], "schedule": _auto_parse(a[2]) or {},
+                         "enabled": bool(a[3]), "last_run": a[4], "last_status": a[5],
+                         "user": a[6] or "?", "fail_streak": a[7] if len(a) > 7 else 0}
+                        for a in autos],
+        "live": [{"user": x[0], "guest": bool(x[1]), "seen": x[2], "chat": x[3],
+                  "ip": x[4], "ua": x[5], "created": x[6]} for x in live],
+        "recent_guests": [{"user": x[0], "guest": bool(x[1]), "seen": x[2], "chat": x[3],
+                           "ip": x[4], "ua": x[5], "created": x[6]} for x in recent],
+        "sessions": nsess,
+        "db_kb": round(os.path.getsize(DB) / 1024) if os.path.exists(DB) else 0,
+    }
+
+_gw_cache = {"ok": False, "ts": 0.0}
+LAPTOP_GW = os.environ.get("OPENCLAW_LAPTOP_GW", "https://hp.tail5bbe9a.ts.net")
+GW_REACH = {"t": 0, "ok": False}
+
+def laptop_gw_up():
+    """Is the laptop gateway reachable (funnel up)? Cached 60s so an offline
+    laptop costs one 6s probe per minute, not per chat."""
+    now = time.time()
+    neg = 15 if not GW_REACH["ok"] else 60   # retry failures soon (cold IPv6+TLS can be slow)
+    if now - GW_REACH["t"] < neg:
+        return GW_REACH["ok"]
+    try:
+        req = urllib.request.Request(LAPTOP_GW + "/",
+              headers={"Authorization": "Bearer " + password()})
+        urllib.request.urlopen(req, timeout=12)
+        GW_REACH["ok"] = True
+    except urllib.error.HTTPError as e:
+        GW_REACH["ok"] = e.code in (200, 301, 302, 401, 403)
+    except Exception:
+        GW_REACH["ok"] = False
+    GW_REACH["t"] = now
+    return GW_REACH["ok"]
+
+class _CloudEmpty(Exception):
+    pass
+
+CHAIN_FAIL = {}
+
+def chain_refs():
+    try:
+        # Windows defaults to cp1252; the config is UTF-8 and contains
+        # non-ASCII names, so an unencoded read raised and silently returned
+        # an empty chain (15 Dec: the direct fallback had no models at all).
+        cfg = json.load(open(CFG, encoding="utf-8"))
+        ag = cfg.get("agents", {}).get("defaults", {}).get("model", {})
+        return [m for m in [ag.get("primary")] + list(ag.get("fallbacks", [])) if m]
+    except Exception:
+        return []
+
+def secret_ref_value(cfg, ref):
+    """Resolve a SecretRef (or plain string) to a credential value.
+    Supports env and file providers; the file layout matches OpenClaw's
+    secrets.providers entry so gateway and UI read the same source."""
+    if isinstance(ref, str):
+        return ref
+    if not isinstance(ref, dict):
+        return ""
+    try:
+        src = ref.get("source")
+        if src == "env":
+            return os.environ.get(str(ref.get("id") or ""), "")
+        if src == "file":
+            prov = (cfg.get("secrets", {}).get("providers", {}) or {}).get(ref.get("provider"), {})
+            path = os.path.expanduser(str(prov.get("path") or ""))
+            if not path:
+                return ""
+            if prov.get("mode", "json") == "singleValue":
+                with open(path, encoding="utf-8") as f:
+                    return f.read().rstrip("\r\n")
+            with open(path, encoding="utf-8") as f:
+                cur = json.load(f)
+            for seg in str(ref.get("id") or "").lstrip("/").split("/"):
+                seg = seg.replace("~1", "/").replace("~0", "~")
+                cur = cur[seg]
+            return cur if isinstance(cur, str) else ""
+    except Exception:
+        return ""
+    return ""
+
+def provider_spec(ref):
+    try:
+        # Same UTF-8 trap as chain_refs(): a failed read here made every
+        # direct-fallback ref look unknown ("all cloud models failed").
+        cfg = json.load(open(CFG, encoding="utf-8"))
+        pid, mid = ref.split("/", 1)
+        p = cfg["models"]["providers"].get(pid)
+        if not p:
+            return None
+        return (p["baseUrl"], secret_ref_value(cfg, p.get("apiKey")), mid, p.get("headers", {}))
+    except Exception:
+        return None
+
+def gateway_up():
+    # Probe the gateway at most once per 8s — polling /api/status every 15s
+    # must not poke a busy gateway each time.
+    now = time.time()
+    if now - _gw_cache["ts"] < 8:
+        return _gw_cache["ok"]
+    try:
+        _gw_cache["ok"] = urllib.request.urlopen(GW + "/", timeout=4).status == 200
+    except Exception:
+        _gw_cache["ok"] = False
+    _gw_cache["ts"] = now
+    return _gw_cache["ok"]
+
+GW_LOG = os.path.expanduser(r"~\.openclaw\logs\gateway-stdout.log")
+RUN_SESSIONS = {}          # runId -> (sessionId, lastSeen)
+RUN_DONE = {}              # runId -> lastSeen
+RUN_META = {}              # runId -> {sid, model, status, runtimeMs, t}
+TOOL_NAMES = {}            # toolCallId -> real tool name (wrapped tool_call)
+TOOL_TS = {}               # toolCallId -> call timestamp (ms)
+
+def _remember_run(run, sid="", done=False):
+    if not run:
+        return
+    now = time.time()
+    if done:
+        RUN_DONE[run] = now
+    else:
+        old = RUN_SESSIONS.get(run)
+        RUN_SESSIONS[run] = (sid or (old[0] if old else ""), now)
+    if len(RUN_SESSIONS) > 300:
+        for k, (_, ts) in list(RUN_SESSIONS.items()):
+            if now - ts > 3600:
+                RUN_SESSIONS.pop(k, None)
+    if len(RUN_DONE) > 300:
+        for k, ts in list(RUN_DONE.items()):
+            if now - ts > 3600:
+                RUN_DONE.pop(k, None)
+
+def gw_events(pos=0, limit=40):
+    """Tail the gateway log from byte `pos`; extract activity signals.
+    Signals verified in the 2026.10.2 log:
+      [model-fetch] response provider=X model=Y ... elapsedMs=N  -> one agent
+        round (model answered; rounds 2+ mean tools ran in between)
+      [trace:embedded-run] prep stages ... phase=stream-ready    -> turn starting
+        (also carries runId + sessionId, which map the live transcript)
+      run ... ended with stopReason=                             -> turn done
+    Returns (events, newpos). Only lines newer than 180s are returned."""
+    ev = []
+    try:
+        size = os.path.getsize(GW_LOG)
+        pos = max(0, min(int(pos), size))
+        with open(GW_LOG, encoding="utf-8", errors="replace") as f:
+            f.seek(pos)
+            tail = f.read(262144)
+            newpos = f.tell()
+    except Exception:
+        return [], int(pos)
+    now = time.time()
+    for ln in tail.splitlines():
+        try:
+            t = time.mktime(time.strptime(ln[:23], "%Y-%m-%dT%H:%M:%S.%f"))
+        except Exception:
+            continue
+        if now - t > 180:
+            continue
+        m = re.search(r"\[model-fetch\] response provider=(\S+) model=(\S+)\b.*?elapsedMs=(\d+)", ln)
+        if m and not m.group(1).startswith("openclaw"):
+            ev.append({"t": int(t), "k": "think", "p": m.group(1), "m": m.group(2).split("/")[-1], "ms": int(m.group(3))})
+            continue
+        if "prep stages" in ln and "phase=stream-ready" in ln:
+            m2 = re.search(r"totalMs=(\d+)", ln)
+            mr = re.search(r"runId=(\S+)", ln)
+            msid = re.search(r"sessionId=(\S+)", ln)
+            mst = re.search(r"stages=(\S+)", ln)
+            run = mr.group(1) if mr else ""
+            sid = msid.group(1) if msid else ""
+            _remember_run(run, sid)
+            stages = []
+            if mst:
+                for part in mst.group(1).split(",")[:24]:
+                    mm = re.match(r"([^:]+):(\d+)ms", part)
+                    if mm:
+                        stages.append([mm.group(1), int(mm.group(2))])
+            ev.append({"t": int(t), "k": "prep", "ms": int(m2.group(1)) if m2 else 0,
+                       "run": run, "sid": sid, "stages": stages})
+            continue
+        if "ended with stopReason" in ln:
+            mr = re.search(r"run (\S+) ended with", ln)
+            run = mr.group(1) if mr else ""
+            _remember_run(run, done=True)
+            ev.append({"t": int(t), "k": "done", "run": run})
+    return ev[-limit:], int(newpos)
+
+def _agent_db_path(agent="main"):
+    agent = agent if re.match(r"^[A-Za-z0-9_-]{1,40}$", str(agent or "")) else "main"
+    p = os.path.expanduser(r"~\.openclaw\agents\%s\agent\openclaw-agent.sqlite" % agent)
+    return p if os.path.isfile(p) else None
+
+def _prompt_hash(s):
+    """64-bit FNV-1a of normalized prompt text (matches promptHash() in the UI)."""
+    t = re.sub(r"\s+", " ", str(s or "")).strip()
+    h = 0xcbf29ce484222325
+    for b in t.encode("utf-8", "replace"):
+        h ^= b
+        h = (h * 0x100000001b3) & 0xffffffffffffffff
+    return "%016x" % h
+
+def _session_by_prompt(q, agent="main", since=0, q2=""):
+    """Find the session that just received this exact prompt (hash match).
+    Newer gateway builds can wrap the prompt in a "Chat messages since your
+    last reply" envelope; q2 is the hash of that envelope's "User: <prompt>"
+    tail, so live steps still appear before the first SSE chunk.
+    Returns {sid, seq} or None."""
+    if not q and not q2:
+        return None
+    p = _agent_db_path(agent)
+    if not p:
+        return None
+    since_ms = int((float(since or 0) or (time.time() - 900)) * 1000)
+    try:
+        con = sqlite3.connect("file:" + p.replace("\\", "/") + "?mode=ro", uri=True, timeout=4)
+        rows = con.execute(
+            "SELECT session_id,seq,event_json,created_at FROM transcript_events "
+            "ORDER BY rowid DESC LIMIT 900").fetchall()
+        con.close()
+    except Exception:
+        return None
+    for sid, seq, ej, created in rows:
+        try:
+            if int(created or 0) < since_ms:
+                break
+        except Exception:
+            pass
+        try:
+            ev = json.loads(ej)
+        except Exception:
+            continue
+        m = ev.get("message") or {}
+        if m.get("role") != "user":
+            continue
+        c = m.get("content")
+        if isinstance(c, list):
+            c = " ".join(str(part.get("text") or "") for part in c if isinstance(part, dict))
+        if not isinstance(c, str) or not c.strip():
+            continue
+        if q and _prompt_hash(c) == q:
+            return {"sid": sid, "seq": int(seq or 0)}
+        if q2:
+            norm = re.sub(r"\s+", " ", c).strip()
+            tail = "User: " + norm.rsplit("User: ", 1)[-1] if "User: " in norm else ""
+            if tail and _prompt_hash(tail) == q2:
+                return {"sid": sid, "seq": int(seq or 0)}
+    return None
+
+def _session_for_run(run, agent="main"):
+    """Map a gateway run id to its agent session using session_nodes.
+    Also returns the model/status the agent recorded for that run. Read-only."""
+    if not run:
+        return None
+    now = time.time()
+    hit = RUN_META.get(run)
+    if hit and now - hit.get("t", 0) < 4:
+        return hit
+    sid = (RUN_SESSIONS.get(run) or ("", 0))[0]
+    res = {"sid": sid, "model": "", "status": "", "runtimeMs": 0, "t": now}
+    p = _agent_db_path(agent)
+    if not p:
+        RUN_META[run] = res
+        return res
+    try:
+        con = sqlite3.connect("file:" + p.replace("\\", "/") + "?mode=ro", uri=True, timeout=4)
+        try:
+            rows = con.execute(
+                "SELECT current_session_id, entry_json FROM session_nodes "
+                "WHERE json_extract(entry_json,'$.activeWriterRunId')=? "
+                "   OR json_extract(entry_json,'$.lastRunId')=? "
+                "ORDER BY updated_at DESC LIMIT 4", (run, run)).fetchall()
+        except Exception:
+            rows = con.execute(
+                "SELECT current_session_id, entry_json FROM session_nodes "
+                "WHERE entry_json LIKE ? ORDER BY updated_at DESC LIMIT 4",
+                ("%" + run + "%",)).fetchall()
+        con.close()
+    except Exception:
+        RUN_META[run] = res
+        return res
+    for csid, ej in rows:
+        try:
+            e = json.loads(ej)
+        except Exception:
+            continue
+        if run not in (e.get("activeWriterRunId"), e.get("lastRunId")):
+            continue
+        res.update({"sid": e.get("sessionId") or csid or sid,
+                    "model": e.get("model") or "",
+                    "provider": e.get("modelProvider") or "",
+                    "status": e.get("status") or "",
+                    "runtimeMs": int(e.get("runtimeMs") or 0)})
+        break
+    if len(RUN_META) > 200:
+        for k, v in list(RUN_META.items()):
+            if now - v.get("t", 0) > 3600:
+                RUN_META.pop(k, None)
+    RUN_META[run] = res
+    return res
+
+def _redact_detail(s, maxlen=180):
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    s = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}", r"\1[redacted]", s)
+    s = re.sub(r"(?i)((?:api[_-]?key|access[_-]?token|auth[_-]?token|password|secret)\s*[=:]\s*)[^\s,;&]+",
+               r"\1[redacted]", s)
+    s = re.sub(r"\bsk-[A-Za-z0-9_-]{10,}\b", "[redacted]", s)
+    s = re.sub(r"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{10,}\b", "[redacted]", s)
+    return s[:maxlen]
+
+def _tool_detail(name, args):
+    """One safe, human-readable line for a tool step (never tool output)."""
+    n = (name or "").lower()
+    a = args if isinstance(args, dict) else {}
+    def pick(*keys):
+        for k in keys:
+            v = a.get(k)
+            if isinstance(v, str) and v.strip():
+                return v
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                return str(v)
+            if isinstance(v, list) and v:
+                return ", ".join(str(x) for x in v[:3])
+        return ""
+    if n in ("exec", "shell", "bash", "terminal", "run_command"):
+        return _redact_detail(pick("command", "cmd", "script", "code"))
+    if n == "process":
+        act = pick("action")
+        sid = pick("sessionId", "session")
+        return _redact_detail((act + (" " + sid if sid else "")).strip() or "process")
+    if n == "apply_patch":
+        m = re.search(r"\*\*\* (?:Update|Add|Delete) File:\s*(.+)",
+                      str(a.get("input") or ""))
+        return _redact_detail(m.group(1) if m else "patch")
+    if any(x in n for x in ("read", "view", "file_fetch")):
+        return _redact_detail(pick("path", "paths", "url", "uri", "file", "filename"))
+    if any(x in n for x in ("write", "edit", "patch", "create", "delete")):
+        return _redact_detail(pick("path", "file", "filename", "target"))
+    if "search" in n:
+        return _redact_detail(pick("query", "q", "queries", "pattern", "text"))
+    if "fetch" in n or "http" in n:
+        return _redact_detail(pick("url", "uri", "link"))
+    if "browser" in n:
+        return _redact_detail(pick("url", "uri", "action", "target"))
+    if "image" in n:
+        return _redact_detail(pick("prompt", "path", "paths", "url"))
+    if "memory" in n:
+        return _redact_detail(pick("query", "q", "text"))
+    if "skill" in n:
+        return _redact_detail(pick("name", "query", "q"))
+    return _redact_detail(pick("command", "query", "path", "url", "name", "text", "message"))
+
+def _transcript_activity(sid, seq=0, run="", agent="main", limit=120):
+    """Read new tool calls/results from the agent transcript (live, read-only).
+    Returns compact steps: tool name, safe detail, status, duration, model."""
+    p = _agent_db_path(agent)
+    if not p or not sid:
+        return [], int(seq)
+    try:
+        con = sqlite3.connect("file:" + p.replace("\\", "/") + "?mode=ro", uri=True, timeout=4)
+        rows = con.execute(
+            "SELECT seq,event_json FROM transcript_events "
+            "WHERE session_id=? AND seq>? ORDER BY seq LIMIT ?",
+            (sid, int(seq), int(limit))).fetchall()
+        con.close()
+    except Exception:
+        return [], int(seq)
+    out = []
+    newseq = int(seq)
+    calls = {}
+    for sq, ej in rows:
+        try:
+            sq = int(sq)
+            ev = json.loads(ej)
+        except Exception:
+            continue
+        newseq = max(newseq, sq)
+        m = ev.get("message") or {}
+        rid = ((m.get("__openclaw") or {}).get("runId")
+               or (ev.get("__openclaw") or {}).get("runId"))
+        if run and rid and rid != run:
+            continue
+        role = m.get("role")
+        ts = int(m.get("timestamp") or 0)
+        content = m.get("content")
+        if role == "assistant" and isinstance(content, list):
+            for part in content:
+                if not isinstance(part, dict) or part.get("type") != "toolCall":
+                    continue
+                name = str(part.get("name") or "")
+                args = part.get("arguments") if isinstance(part.get("arguments"), dict) else {}
+                call_id = str(part.get("id") or "")
+                if name == "tool_call" and args.get("id"):
+                    # Dynamic tool wrapper: args.id is the real tool.
+                    inner = str(args.get("id") or "")
+                    inner_args = args.get("args") if isinstance(args.get("args"), dict) else {}
+                    name, args = inner, inner_args
+                if name in ("tool_search", "tool_describe", "session_status",
+                            "sessions_history", "sessions_yield", "openclaw"):
+                    continue
+                if not name:
+                    continue
+                calls[call_id] = name
+                TOOL_NAMES[call_id] = name
+                TOOL_TS[call_id] = ts
+                out.append({"k": "tool", "id": call_id, "tool": name,
+                            "detail": _tool_detail(name, args), "ts": ts,
+                            "model": m.get("model") or "", "run": run})
+        elif role == "toolResult":
+            call_id = str(m.get("toolCallId") or "")
+            name = calls.get(call_id) or TOOL_NAMES.get(call_id) or str(m.get("toolName") or "")
+            if not name or name in ("tool_search", "tool_describe", "session_status",
+                                    "sessions_history", "sessions_yield"):
+                continue
+            det = m.get("details") if isinstance(m.get("details"), dict) else {}
+            ms = det.get("durationMs")
+            if not isinstance(ms, (int, float)) or ms < 0:
+                ct = TOOL_TS.get(call_id) or 0
+                ms = (ts - ct) if ct and ts else 0
+            out.append({"k": "tool_done", "id": call_id, "tool": name,
+                        "ms": int(ms or 0), "ok": not bool(m.get("isError")),
+                        "exit": det.get("exitCode"), "ts": ts, "run": run})
+    if len(TOOL_NAMES) > 800:
+        TOOL_NAMES.clear()
+        TOOL_TS.clear()
+    return out, newseq
+
+_ALLOWED_CACHE = {"t": 0.0, "refs": None}
+def allowed_refs():
+    """Model refs the gateway will actually accept (modelPolicy.allow).
+    A non-empty allow list is a hard gate: a pin outside it is silently
+    substituted or rejected, so never offer those refs in the UI."""
+    now = time.time()
+    if now - _ALLOWED_CACHE["t"] < 10:
+        return _ALLOWED_CACHE["refs"]
+    refs = None
+    try:
+        cfg = json.load(open(CFG, encoding="utf-8"))
+        allow = (((cfg.get("agents") or {}).get("defaults") or {}).get("modelPolicy") or {}).get("allow") or []
+        refs = set(allow) if allow else None
+    except Exception:
+        refs = None
+    _ALLOWED_CACHE["t"] = now
+    _ALLOWED_CACHE["refs"] = refs
+    return refs
+
+def cfg_models():
+    try:
+        cfg = json.load(open(CFG, encoding="utf-8"))
+        out = []
+        for pid, p in cfg["models"]["providers"].items():
+            for m in p.get("models", []):
+                out.append({"ref": f"{pid}/{m['id']}", "name": m.get("name", m["id"]), "base": p["baseUrl"]})
+        allow = allowed_refs()
+        if allow:
+            out = [m for m in out if m["ref"] in allow]
+        return out
+    except Exception:
+        return []
+
+def import_history():
+    chats = []
+    for dbp in glob.glob(r"C:\Users\farha\.openclaw\agents\*\agent\openclaw-agent.sqlite"):
+        agent = dbp.split("\\")[-3]
+        try:
+            db = sqlite3.connect(f"file:{dbp}?mode=ro", uri=True, timeout=10)
+            rows = db.execute("SELECT session_id, seq, event_json, created_at FROM transcript_events ORDER BY session_id, seq").fetchall()
+        except Exception:
+            continue
+        sessions = {}
+        for sid, seq, ej, ts in rows:
+            try: ev = json.loads(ej)
+            except Exception: continue
+            if ev.get("type") != "message": continue
+            m = ev.get("message") or {}
+            role, content = m.get("role"), m.get("content")
+            if role not in ("user", "assistant") or not isinstance(content, str) or not content.strip(): continue
+            if role == "assistant" and (content.startswith("[") or content.startswith("<tool")): continue
+            if role == "user" and re.match(r"^\[OpenClaw .+\]$", content.strip()): continue
+            msg = {"role": role, "content": content}
+            if role == "assistant" and m.get("model"): msg["model"] = m["model"]
+            s = sessions.setdefault(sid, {"agent": agent, "msgs": [], "ts": 0, "model": ""})
+            s["msgs"].append(msg); s["ts"] = max(s["ts"], ts or 0)
+            if msg["role"] == "assistant" and msg.get("model"): s["model"] = msg["model"]
+        db.close()
+        for sid, s in sessions.items():
+            if len(s["msgs"]) < 2: continue
+            first_user = next((m["content"] for m in s["msgs"] if m["role"] == "user"), "")
+            if not first_user: continue
+            chats.append({
+                "id": "imp-" + sid[:12], "agent": s["agent"],
+                "title": first_user.replace("\n", " ")[:48] or "(untitled)",
+                "model": s["model"], "ts": s["ts"],
+                "msgs": s["msgs"][-40:]
+            })
+    chats.sort(key=lambda c: -c["ts"])
+    return chats[:120]
+
+# ---------- untrusted sync/chat payload sanitation ----------
+ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
+MODEL_RE = re.compile(r"^[A-Za-z0-9_.:/-]{1,120}$")
+IMG_RE = re.compile(r"^data:image/(?:png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=\s]+$", re.I)
+
+def clean_pin(p):
+    if not isinstance(p, dict) or p.get("mode") != "direct":
+        return None
+    ref = str(p.get("model", ""))[:120]
+    if "/" not in ref or not MODEL_RE.match(ref):
+        return None
+    if ref in DEPRECATED_PINS:
+        return None
+    return {"mode": "direct", "model": ref}
+
+def clean_msgs(msgs):
+    """Only keep the message shape the UI renders. Never store raw attributes
+    or non-image attachment data from another client (stored-XSS guard)."""
+    out = []
+    if not isinstance(msgs, list):
+        return out
+    for m in msgs[-500:]:
+        if not isinstance(m, dict):
+            continue
+        role = str(m.get("role", ""))[:12]
+        if role not in ("user", "assistant", "error"):
+            continue
+        nm = {"role": role, "content": str(m.get("content", ""))[:400000]}
+        if role == "user":
+            if isinstance(m.get("raw"), str):
+                nm["raw"] = m["raw"][:200000]
+        if role == "assistant":
+            if isinstance(m.get("reasoning"), str):
+                nm["reasoning"] = m["reasoning"][:120000]
+            if isinstance(m.get("model"), str):
+                nm["model"] = m["model"][:120]
+            # Persist the tool timeline so the post-turn summary survives a
+            # reload. Whitelist only the fields the UI renders; details are
+            # plain text and escaped by the client.
+            if isinstance(m.get("elapsedMs"), (int, float)) and not isinstance(m.get("elapsedMs"), bool):
+                nm["elapsedMs"] = max(0, min(int(m["elapsedMs"]), 86400000))
+            if isinstance(m.get("steps"), list):
+                act = []
+                for s in m["steps"][-40:]:
+                    if not isinstance(s, dict):
+                        continue
+                    tool = str(s.get("tool", ""))[:40]
+                    if not re.match(r"^[A-Za-z0-9_.:-]{1,40}$", tool):
+                        continue
+                    status = s.get("status")
+                    if status not in ("run", "done", "err"):
+                        status = "done"
+                    if status == "run":
+                        status = "done"
+                    try:
+                        ms = max(0, min(int(s.get("ms") or 0), 3600000))
+                    except Exception:
+                        ms = 0
+                    try:
+                        count = max(1, min(int(s.get("count") or 1), 999))
+                    except Exception:
+                        count = 1
+                    st = {"tool": tool, "detail": str(s.get("detail", ""))[:200],
+                          "status": status, "ms": ms, "count": count}
+                    sid = str(s.get("id") or "")[:100]
+                    if sid:
+                        st["id"] = sid
+                    ids = [str(x)[:100] for x in (s.get("ids") or [])[:8] if x]
+                    if ids:
+                        st["ids"] = ids
+                    act.append(st)
+                if act:
+                    nm["steps"] = act
+        if role == "user" and isinstance(m.get("files"), list):
+            fs = []
+            for f in m["files"][:8]:
+                if not isinstance(f, dict):
+                    continue
+                name = str(f.get("name", "attachment"))[:120]
+                data = f.get("data")
+                if isinstance(data, str) and len(data) <= 3 * 1024 * 1024 and IMG_RE.match(data):
+                    fs.append({"name": name, "data": data})
+                elif name:
+                    fs.append({"name": name})
+            if fs:
+                nm["files"] = fs
+        out.append(nm)
+    while out and len(json.dumps(out)) > 4 * 1024 * 1024:
+        out.pop(0)
+    return out
+
+def message_has_image(m):
+    """True for OpenAI-style image_url parts (the UI wraps pasted pictures)."""
+    if not isinstance(m, dict):
+        return False
+    c = m.get("content")
+    if isinstance(c, list):
+        for part in c:
+            if isinstance(part, dict) and part.get("type") in ("image_url", "input_image"):
+                return True
+    elif isinstance(c, str):
+        return "data:image/" in c[:200000]
+    return False
+
+def clean_prefs(p, old):
+    """Merge only known preference keys + sanitized project ids/names."""
+    old = old if isinstance(old, dict) else {}
+    out = dict(old)
+    if not isinstance(p, dict):
+        return out
+    if p.get("theme") in ("dark", "light"):
+        out["theme"] = p["theme"]
+    if p.get("agent") in ("main", "private"):
+        out["agent"] = p["agent"]
+    if isinstance(p.get("sys"), str):
+        out["sys"] = p["sys"][:4000]
+    if isinstance(p.get("mem"), bool):
+        out["mem"] = p["mem"]
+    by_id = {}
+    for src in ((old.get("projects") or []), (p.get("projects") or [])):
+        if not isinstance(src, list):
+            continue
+        for x in src:
+            if not isinstance(x, dict):
+                continue
+            pid = str(x.get("id", ""))[:80]
+            if not ID_RE.match(pid):
+                continue
+            name = str(x.get("name", ""))[:80] or pid
+            by_id[pid] = {"id": pid, "name": name}
+    if by_id:
+        out["projects"] = list(by_id.values())[:100]
+        ap = str(p.get("activeProject", ""))[:80]
+        out["activeProject"] = ap if ap in by_id else (old.get("activeProject") if old.get("activeProject") in by_id else next(iter(by_id)))
+    if "defaultPin" in p:
+        if p.get("defaultPin") is None:
+            out["defaultPin"] = None   # Auto is a valid default
+        else:
+            dp = clean_pin(p.get("defaultPin"))
+            valid = {m.get("ref") for m in cfg_models()}
+            out["defaultPin"] = dp if (dp and dp.get("model") in valid) else None
+    return out
+
+def msg_key(m):
+    """Stable identity for the append-only guest merge (ignores transient fields)."""
+    if not isinstance(m, dict):
+        return ("", "", ())
+    files = ()
+    try:
+        files = tuple(str(f.get("name", "")) for f in (m.get("files") or []) if isinstance(f, dict))
+    except Exception:
+        pass
+    return (str(m.get("role", "")), str(m.get("content", "")), files)
+
+def _user_texts(messages, limit=5):
+    out = []
+    for m in reversed(messages or []):
+        if not isinstance(m, dict) or m.get("role") != "user":
+            continue
+        c = m.get("content")
+        if isinstance(c, str):
+            text = c
+        elif isinstance(c, list):
+            text = " ".join(str(p.get("text") or "") for p in c if isinstance(p, dict))
+        else:
+            continue
+        if text.strip():
+            out.append(text)
+        if len(out) >= limit:
+            break
+    return out
+
+
+CONTINUE_RE = re.compile(
+    r"^\s*(?:continue|continoue|go on|keep going|carry on|try again|retry|send again|again|yes|yeah|ok|okay|do it|proceed)\b",
+    re.I)
+
+
+def _last_user_text(messages):
+    texts = _user_texts(messages, 1)
+    return texts[0] if texts else ""
+
+
+def _github_anchor(messages):
+    """The user message that actually talks about the owner's GitHub."""
+    texts = _user_texts(messages, 5)
+    if not texts:
+        return ""
+    candidates = [texts[0]] if "github" in texts[0].lower() else []
+    if not candidates and CONTINUE_RE.match(texts[0]):
+        candidates = texts[1:4]
+    for t in candidates:
+        if "github" in t.lower():
+            return t
+    return ""
+
+
+def _github_intent(messages):
+    return bool(_github_anchor(messages))
+
+
+def _github_report_intent(messages):
+    t = _github_anchor(messages).lower()
+    if not t:
+        return False
+    # Only the owner's own GitHub can be reported from this machine. A generic
+    # "GitHub Actions" / "GitHub Copilot" question must keep the normal agent.
+    if not (re.search(r"\bmy github\b|\bgithub (?:account|profile)\b", t)
+            or "frhn9204-creator" in t):
+        return False
+    if any(x in t for x in ("whatsapp", "youtube", "instagram")):
+        return False
+    if re.search(r"\b(report|pdf|everything|audit)\b", t):
+        return True
+    if re.search(r"\bsummari[sz]e\b|\bsummary\b", t):
+        return True
+    if "all about" in t:
+        return True
+    if "all " in t and any(w in t for w in ("info", "information", "update", "updates")):
+        return True
+    if "information" in t and ("get " in t or "gather" in t):
+        return True
+    # Generic "check my github" / "go through my github" requests are owner
+    # profile reads too. Keep code-specific questions (actions, auth, a bug in
+    # a repo, the browser) on the normal agent.
+    if re.search(r"\b(check|look at|look through|go through|review|show|browse)\b", t):
+        if not re.search(r"\b(action|actions|workflow|copilot|pages|ssh|token|auth|login|clone|push|pull|commit|branch|merge|issue|bug|error|fix|code|browser|tab)\b", t):
+            return True
+    return False
+
+
+def _github_fast_summary(s):
+    if not isinstance(s, dict) or not s.get("pdf"):
+        return ""
+    repos = s.get("repos") or []
+    lines = [
+        "I checked your GitHub and the local Annesha journal project. I used the GitHub API and the "
+        "local clone directly, not a browser scrape, so this finishes in seconds instead of minutes.",
+        "",
+        "**GitHub - %s**" % s.get("username", ""),
+        "- Public repos: %s | Followers: %s | Following: %s | Account created: %s" % (
+            s.get("public_repos", "?"), s.get("followers", "?"), s.get("following", "?"),
+            s.get("created", "?")),
+    ]
+    for r in repos[:8]:
+        lines.append("- **%s** - %s, %s KB, last push %s, %s stars, %s forks" % (
+            r.get("name", ""), r.get("language", "?"), r.get("size_kb", "?"),
+            r.get("pushed", "?"), r.get("stars", 0), r.get("forks", 0)))
+    q = s.get("public_search") or {}
+    lines += [
+        "",
+        "**Annesha Mishra journal**",
+        "- Public search: %s repos / %s users under that name." % (
+            q.get("repo_count", "?"), q.get("user_count", "?")),
+    ]
+    loc = s.get("local_project")
+    if loc:
+        lines += [
+            "- Local clone: `%s`" % loc.get("path", ""),
+            "- Branch: `%s` | working tree: %s | files: %s" % (
+                loc.get("branch", "?"), "dirty" if loc.get("dirty") else "clean",
+                loc.get("file_count", "?")),
+            "- Latest commit: %s" % loc.get("last_commit", "?"),
+            "- The private repo is covered from the local clone; the public API cannot read it without auth.",
+        ]
+    else:
+        lines.append("- No local clone found; the private repo needs GitHub authentication.")
+    lines += [
+        "",
+        "**Download:** `%s`" % s.get("pdf", ""),
+    ]
+    return "\n".join(lines)
+
+
+def _agent_system_text(chat_mode, messages, agent="main"):
+    text = (COVLNT_CORE + "\n\n" + _covlnt_env(agent) + "\n\n" +
+            AGENT_MODES.get(chat_mode, AGENT_MODES["auto"]) + "\n\n" + BROWSER_CLAUSE +
+            "\n" + DESKTOP_CLAUSE + "\n" + NOTION_CLAUSE + "\n" + WORK_PROTOCOL)
+    if _github_intent(messages):
+        text += "\n\n" + GITHUB_CLAUSE
+    return text
+
+
+def _recovery_payload(payload, partial=""):
+    """Build a one-shot resume payload after an interrupted agent turn.
+
+    The retry is deliberately conservative: it tells the agent to check for
+    completed tool actions before repeating anything, so a rate-limit retry
+    cannot silently send a message or buy something twice.
+    """
+    p = dict(payload)
+    ms = list(p.get("messages") or [])
+    if partial:
+        ms.append({"role": "assistant", "content": partial[-6000:]})
+    note = ("[Recovery] The previous attempt at this request was interrupted by a "
+            "provider error before it could finish. ")
+    if partial:
+        note += ("Continue exactly where your last message stopped; do not repeat "
+                 "text you already wrote. ")
+    else:
+        note += "Continue and complete the original request now. "
+    note += ("Before repeating any tool action, verify whether it already completed. "
+             "Never repeat a send, message, purchase, or other side effect.")
+    ms.append({"role": "user", "content": note})
+    p["messages"] = ms
+    return p
+
+def _sse_inspect(line, st):
+    """Update stream state from one SSE line: answer text, tools, finish, errors."""
+    if not line.startswith("data:"):
+        return
+    d = line[5:].strip()
+    if not d or d == "[DONE]":
+        return
+    try:
+        j = json.loads(d)
+    except Exception:
+        return
+    if isinstance(j, dict) and j.get("error"):
+        st["error"] = True
+        return
+    if not isinstance(j, dict):
+        return
+    if j.get("id") and str(j.get("id")).startswith("chatcmpl"):
+        st["run_id"] = str(j["id"])
+    ch = (j.get("choices") or [{}])[0] or {}
+    delta = ch.get("delta") or {}
+    msg = ch.get("message") or {}
+    c = delta.get("content")
+    if c is None:
+        c = msg.get("content")
+    if isinstance(c, list):
+        c = "".join(str(part.get("text") or "") for part in c if isinstance(part, dict))
+    if c is not None and str(c).strip():
+        st["text"] += len(str(c))
+        st["tail"] = (st.get("tail", "") + str(c))[-6000:]
+    tcs = delta.get("tool_calls") or msg.get("tool_calls")
+    if tcs:
+        st["tool_calls"] = True
+        for tc in (tcs if isinstance(tcs, list) else []):
+            fn = (tc or {}).get("function") or {}
+            if fn.get("name"):
+                st.setdefault("tools", [])
+                if fn["name"] not in st["tools"]:
+                    st["tools"].append(fn["name"])
+    fr = ch.get("finish_reason")
+    if fr is not None:
+        st["finish"] = True
+        st["finish_reason"] = fr
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def authed(self):
+        return auth_user(self) is not None
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), clipboard-read=(self), clipboard-write=(self)")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self.raw_qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+        self.path = self.path.split("?", 1)[0]
+        if self.path == "/api/auth/whoami":
+            u = auth_user(self)
+            if u:
+                self._send(200, {"user": u[1], "guest": bool(u[2]) or is_guest(u[0]),
+                                 "owner": is_owner(u), "app_admin": app_token_ok(self)})
+            else:
+                self._send(401, {"err": "auth"})
+            return
+        if self.path == "/api/win":
+            # Desktop-shell window controls + browser embed: proxied to the
+            # launcher's controller on 8125. OWNER-only (window control from
+            # the funnel was an unauthed hole), laptop-only, safe actions only.
+            u = auth_user(self)
+            if not (u and is_owner(u)):
+                self._send(403, {"err": "owner only"}); return
+            if CLOUD:
+                self._send(503, {"err": "laptop-only"}); return
+            import urllib.parse as _up
+            qs = dict(_up.parse_qsl((getattr(self, "raw_qs", "") or "")))
+            act = qs.get("action", "")
+            if act not in ("min", "max", "close", "drag", "embed", "unembed"):
+                self._send(400, {"err": "bad action"}); return
+            extra = ""
+            if act == "embed":
+                try:
+                    extra = "&x=%d&y=%d&w=%d&h=%d&dpr=%s" % (int(qs.get("x", 0)), int(qs.get("y", 0)),
+                                                             int(qs.get("w", 800)), int(qs.get("h", 600)),
+                                                             str(float(qs.get("dpr", 1))))
+                except Exception:
+                    self._send(400, {"err": "bad rect"}); return
+            try:
+                # The controller is a local-only surface, but any web page can
+                # reach 127.0.0.1. Require the launcher/server shared secret so
+                # a random site cannot close the app or dock Chrome.
+                creq = urllib.request.Request(
+                    "http://127.0.0.1:8125/?action=" + act + extra,
+                    headers={"X-App-Secret": app_secret()})
+                r = urllib.request.urlopen(creq, timeout=5)
+                body = r.read().decode(errors="replace")
+                self._send(200, {"ok": True, "resp": body[:80]})
+                # his standing expectation: opening the panel ALWAYS shows the
+                # real chrome docked. If the controller reports no chrome, kick
+                # the gateway to start one; the next heartbeat (700ms) docks it.
+                if act == "embed" and '"ok":false' in body:
+                    _browser_autostart("embed reported no chrome")
+            except Exception:
+                self._send(503, {"err": "controller down — the app is closing anyway"})
+            return
+        if self.path == "/api/browser/view":
+            # Live view of the managed browser for the web panel. Owner-only.
+            # Screenshots via the gateway CLI, cached 15s (poll-friendly).
+            u = auth_user(self)
+            if not (u and is_owner(u) and not CLOUD):
+                self._send(403, {"err": "owner laptop-only"}); return
+            now = time.time()
+            cache = globals().setdefault("_BVIEW", {"ts": 0, "png": b"", "dbg": "", "busy": False,
+                                                    "err_ts": 0, "seq": 0, "via": ""})
+            # single-flight + 15s cache. The cache is stamped when the capture
+            # COMPLETES: a shot takes ~25s, so a start-time stamp was already
+            # older than 15s when written and every poll re-fired a screenshot.
+            # Failures back off 10s instead of hammering the gateway action slot.
+            if cache.get("busy") or (cache["png"] and now - cache["ts"] <= (1.2 if cache.get("via") == "cdp" else 15)) or (now - cache.get("err_ts", 0) <= 10):
+                if cache["png"]:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/png")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Frame-Id", str(cache.get("seq", 0)))
+                    self.end_headers()
+                    self.wfile.write(cache["png"])
+                else:
+                    self._send(503, {"err": "screenshot busy or retry backoff", "dbg": cache.get("dbg", "")})
+                return
+            if not cache["png"] or now - cache["ts"] > (0 if cache.get("via") == "cdp" else 4):
+                cache["busy"] = True
+                cache["err_ts"] = 0
+                fresh = False
+                dbg = []
+                # CDP fast path: straight to Chrome's own debug port - no
+                # gateway slot (nothing to wedge), ~200ms per shot.
+                try:
+                    import cdp as _cdp
+                    cp = _cdp.screenshot()
+                    if len(cp) > 24 and cp[:8] == b"\x89PNG\r\n\x1a\n":
+                        import struct as _stc
+                        cw, ch = _stc.unpack(">II", cp[16:24])
+                        if (cw, ch) != (_cdp.VIEW_W, _cdp.VIEW_H):
+                            _cdp.call("Emulation.setDeviceMetricsOverride",
+                                      {"width": _cdp.VIEW_W, "height": _cdp.VIEW_H,
+                                       "deviceScaleFactor": 1, "mobile": False})
+                            time.sleep(0.4)
+                            cp = _cdp.screenshot()
+                        cache["png"] = cp
+                        cache["ts"] = time.time()
+                        cache["err_ts"] = 0
+                        cache["miss"] = 0
+                        cache["seq"] = int(cache.get("seq", 0)) + 1
+                        cache["via"] = "cdp"
+                        fresh = True
+                        dbg.append("cdp shot")
+                except Exception as _ce:
+                    dbg.append("cdp fail: " + str(_ce)[:60])
+                if fresh:
+                    cache["busy"] = False
+                    cache["dbg"] = " | ".join(dbg)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/png")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Frame-Id", str(cache.get("seq", 0)))
+                    self.end_headers()
+                    self.wfile.write(cache["png"])
+                    return
+                try:
+                    _NODE = r"D:\open claw\runtime\node-v24.21.0-win-x64\node.exe"
+                    _CLI = r"D:\open claw\runtime\openclaw-2026.12.8\node_modules\openclaw\openclaw.mjs"
+                    # deferred viewport heal: resizing in the same breath as a
+                    # screenshot wedges the gateway's action slot ("previous
+                    # screenshot or emulation action still running"). Wait out
+                    # the cleanup window first, then resize + RELOAD (sites like
+                    # YouTube pick mobile/desktop layout at LOAD by width — a
+                    # resize alone leaves the compact layout on screen).
+                    if cache.get("rz") and now >= cache["rz"]:
+                        cache["rz"] = 0
+                        try:
+                            subprocess.run([_NODE, _CLI, "browser", "resize", "1366", "768", "--timeout", "15000"],
+                                           capture_output=True, timeout=30,
+                                           cwd=r"D:\open claw", creationflags=0x08000000)
+                            time.sleep(5)   # heavy pages (video) re-layout for seconds
+                            subprocess.run([_NODE, _CLI, "browser", "evaluate", "--fn",
+                                            "location.reload(); return true;", "--timeout", "15000"],
+                                           capture_output=True, timeout=30,
+                                           cwd=r"D:\open claw", creationflags=0x08000000)
+                            time.sleep(8)   # let the reload finish before shooting
+                        except Exception:
+                            pass
+                    mf = os.path.expanduser(r"~\.openclaw\media\browser")
+                    dbg.append("media dir: " + str(os.path.isdir(mf)))
+                    cli = [_NODE, _CLI, "browser", "screenshot", "--timeout", "30000"]
+                    dbg.append("cli start")
+                    r2 = subprocess.run(cli, capture_output=True, timeout=75,
+                                        cwd=r"D:\open claw", creationflags=0x08000000)
+                    dbg.append("cli rc=" + str(r2.returncode))
+                    outp = r2.stdout.decode(errors="replace").strip()
+                    dbg.append("out: " + outp[:120])
+                    if r2.returncode == 0 and outp:
+                        newfile = outp.splitlines()[-1].strip()
+                        if newfile.startswith("~"):
+                            newfile = os.path.expanduser(newfile)
+                        dbg.append("file: " + newfile[:80] + " exists=" + str(os.path.isfile(newfile)))
+                        if os.path.isfile(newfile):
+                            with open(newfile, "rb") as f2:
+                                cache["png"] = f2.read()
+                            cache["ts"] = time.time()   # completion, not capture start
+                            cache["err_ts"] = 0
+                            cache["miss"] = 0
+                            cache["seq"] = int(cache.get("seq", 0)) + 1
+                            cache["via"] = "cli"
+                            fresh = True
+                            # viewport self-heal: schedule the resize for a later
+                            # poll (3s out), keep this poll's shot valid meanwhile.
+                            if len(cache["png"]) > 24 and cache["png"][:8] == b"\x89PNG\r\n\x1a\n":
+                                import struct as _st
+                                w, h = _st.unpack(">II", cache["png"][16:24])
+                                if (w, h) != (1366, 768) and not cache.get("rz"):
+                                    cache["rz"] = time.time() + 3
+                                    dbg.append("resize scheduled %dx%d" % (w, h))
+                except Exception as e:
+                    dbg.append("EXC " + type(e).__name__ + ": " + str(e)[:100])
+                finally:
+                    cache["busy"] = False   # released even when the CLI hangs/dies
+                    if not fresh:
+                        cache["err_ts"] = time.time()
+                        # auto-unwedge: the gateway's screenshot slot wedges
+                        # permanently after a cancelled action ("previous
+                        # screenshot or emulation action still running" — rc=1,
+                        # empty out, never self-clears). Three misses in a row
+                        # = wedged: kill the managed Chrome; the gateway
+                        # respawns it fresh on the next poll.
+                        cache["miss"] = cache.get("miss", 0) + 1
+                        if cache["miss"] >= 3:
+                            cache["miss"] = 0
+                            dbg.append("3 misses - killing managed chrome to unwedge")
+                            try:
+                                wk = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                                     "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--remote-debugging-port=18800*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; 'killed'"],
+                                                    capture_output=True, timeout=30,
+                                                    creationflags=0x08000000)
+                                dbg.append("unwedge rc=" + str(wk.returncode))
+                            except Exception as e2:
+                                dbg.append("unwedge EXC " + type(e2).__name__)
+                            cache["png"] = b""
+                            cache["ts"] = 0
+                            cache["err_ts"] = time.time() + 8  # give respawn a beat
+                cache["dbg"] = " | ".join(dbg)
+            if cache["png"]:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Frame-Id", str(cache.get("seq", 0)))
+                self.end_headers()
+                self.wfile.write(cache["png"])
+            else:
+                self._send(503, {"err": "browser not running", "dbg": cache.get("dbg", "")})
+            return
+        if self.path == "/api/version":
+            try:
+                v = str(int(os.path.getmtime(os.path.join(ROOT, "index.html"))))
+            except Exception:
+                v = "0"
+            self._send(200, {"v": v})
+            return
+        if self.path == "/_events":
+            # Live agent activity tap for the working indicator. The gateway
+            # log gives turn prep/model/done signals; the agent transcript
+            # gives the actual tool calls (name, command/path, duration),
+            # read-only and filtered to the current run.
+            qs = {}
+            if self.raw_qs:
+                import urllib.parse as _up
+                qs = dict(_up.parse_qsl(self.raw_qs))
+            u = auth_user(self)
+            owner = u and is_owner(u)
+            if not owner:
+                # cloud box may relay with the gateway password (same as /files)
+                ah = self.headers.get("Authorization", "")
+                if not (CLOUD is False and ah == "Bearer " + password()):
+                    if not (ah == "Bearer " + password()):
+                        self._send(401, {"err": "auth"}); return
+            if CLOUD:
+                # activity happens where the agent runs - the laptop
+                try:
+                    q = urllib.parse.urlencode({k: qs.get(k, "")
+                                                for k in ("pos", "run", "seq", "agent", "q", "q2", "since")
+                                                if qs.get(k)})
+                    greq = urllib.request.Request(
+                        LAPTOP_GW + "/_events?" + q,
+                        headers={"Authorization": "Bearer " + password()})
+                    gr = urllib.request.urlopen(greq, timeout=8)
+                    self._proxy_ok(gr, None)
+                except Exception:
+                    self._send(200, {"events": [], "pos": int(qs.get("pos", "0") or 0),
+                                     "seq": int(qs.get("seq", "0") or 0), "off": 1})
+                return
+            pos = int(qs.get("pos", "0") or 0)
+            try:
+                seq = max(0, int(qs.get("seq", "0") or 0))
+            except Exception:
+                seq = 0
+            run = (qs.get("run") or "").strip()
+            agent = (qs.get("agent") or "main").strip()
+            q = (qs.get("q") or "").strip()
+            q2 = (qs.get("q2") or "").strip()
+            try:
+                since = float(qs.get("since") or 0)
+            except Exception:
+                since = 0
+            ev, pos = gw_events(pos)
+            resp = {"events": ev, "pos": pos, "seq": seq}
+            sess = _session_for_run(run, agent) if run else {}
+            sid = (sess or {}).get("sid") or ""
+            if not sid and (q or q2):
+                # The gateway's first SSE chunk can arrive only when the model
+                # answers. The prompt hash identifies the agent session while
+                # prep/tools are still running, so the timeline starts early.
+                hit = _session_by_prompt(q, agent, since, q2)
+                if hit:
+                    sid = hit["sid"]
+                    seq = max(seq, hit["seq"])
+            if sid:
+                tool_ev, seq2 = _transcript_activity(sid, seq, run, agent)
+                resp["events"] = ev + tool_ev
+                resp["seq"] = seq2
+                resp["sid"] = sid
+            if sess.get("model"):
+                resp["model"] = sess["model"]
+            if sess.get("status"):
+                resp["status"] = sess["status"]
+            if sess.get("runtimeMs"):
+                resp["runtimeMs"] = sess["runtimeMs"]
+            self._send(200, resp)
+            return
+        if self.path.startswith("/files"):
+            # serve files from the Exports folder — authenticated non-guest users,
+            # or the cloud box relaying with the gateway password.
+            qs = {}
+            for pair in (getattr(self, "raw_qs", "") or "").split("&"):
+                if "=" in pair:
+                    k, v = pair.split("=", 1)
+                    qs[k] = urllib.parse.unquote_plus(v)
+            fpath = qs.get("path", "")
+            # Agents often cite a bare filename; resolve it against the export
+            # and workspace roots instead of the server's CWD.
+            if fpath and not os.path.isabs(fpath):
+                for _root in (r"D:\Covlnt Exports", r"D:\open claw\workspace"):
+                    _cand = os.path.join(_root, fpath)
+                    if os.path.isfile(_cand):
+                        fpath = _cand
+                        break
+            base = "D:\\Covlnt Exports\\"
+            ok = False
+            u = auth_user(self)
+            if u and not (is_guest(u[0]) or u[2]):
+                ok = True
+            elif self.headers.get("Authorization", "") == "Bearer " + password():
+                ok = True
+            elif qs.get("t"):
+                # <img>/<iframe> tags cannot send headers - allow the session
+                # token as a query param (same auth, different transport).
+                d = db()
+                try:
+                    r2 = d.execute("SELECT s.user_id, u.username, coalesce(s.guest,0), coalesce(u.is_guest,0), coalesce(u.disabled,0) FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND coalesce(s.revoked,0)=0 AND (coalesce(s.expires,0)=0 OR s.expires > ?)", (qs["t"], int(time.time()))).fetchone()
+                finally:
+                    d.close()
+                if r2 and not (r2[2] or r2[3] or r2[4]):
+                    ok = True
+
+            if not ok:
+                self._send(401, {"err": "auth"}); return
+
+            if CLOUD:
+                # files live on the laptop where the agent runs — relay through the funnel
+                try:
+                    greq = urllib.request.Request(
+                        LAPTOP_GW + "/files?" + (getattr(self, "raw_qs", "") or ""),
+                        headers={"Authorization": "Bearer " + password()})
+                    gresp = urllib.request.urlopen(greq, timeout=60)
+                    gdata = gresp.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", gresp.headers.get("Content-Type", "application/octet-stream"))
+                    self.send_header("Content-Length", str(len(gdata)))
+                    self.end_headers()
+                    self.wfile.write(gdata)
+                except Exception as e:
+                    self._send(503, {"err": "laptop offline — this file lives on the laptop; try again when it wakes"}); return
+                return
+            try:
+                real = os.path.realpath(fpath)
+                nc = os.path.normcase(real)
+                # Whitelisted roots with per-root extension gates. The workspace
+                # root (where the agent saves screenshots/media) allows IMAGES
+                # ONLY - nothing executable, no .env, no code files.
+                FILE_ROOTS = [
+                    (r"D:\Covlnt Exports", {".pdf", ".png", ".jpg", ".jpeg", ".html", ".svg", ".webp", ".txt", ".csv"}),
+                    (r"D:\open claw\workspace", {".png", ".jpg", ".jpeg", ".gif", ".webp"}),
+                ]
+                inside = False
+                for root, exts in FILE_ROOTS:
+                    rroot = os.path.normcase(os.path.realpath(root))
+                    try:
+                        if os.path.commonpath([rroot, nc]) == rroot:
+                            inside = os.path.splitext(nc)[1].lower() in exts
+                            break
+                    except ValueError:
+                        continue
+                if not inside:
+                    self._send(403, {"err": "outside allowed roots"}); return
+                if not os.path.isfile(real):
+                    self._send(404, {"err": "no such file"}); return
+            except Exception:
+                self._send(400, {"err": "bad path"}); return
+            ext = os.path.splitext(real)[1].lower()
+            if ext == ".pdf" and (qs.get("render") == "1" or qs.get("meta") == "1"):
+                # Edge app-mode windows refuse PDF-in-iframe: render pages to PNG
+                # in a SUBPROCESS - native crashes must never kill the server.
+                # Renders are CACHED on disk (keyed by file+mtime+page) so page
+                # flips are instant after the first view.
+                try:
+                    page_arg = "meta" if qs.get("meta") == "1" else str(max(1, int(qs.get("page", "1") or 1)))
+                    cache_key = hashlib.md5((real + "|" + str(int(os.path.getmtime(real))) + "|" + page_arg).encode()).hexdigest()
+                    cache_path = os.path.join(ROOT, "pgcache", cache_key + ".png")
+                    if page_arg != "meta" and os.path.isfile(cache_path):
+                        data = open(cache_path, "rb").read()
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/png")
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.send_header("X-Frame-Options", "SAMEORIGIN")
+                        self.send_header("Referrer-Policy", "no-referrer")
+                        self.send_header("Content-Security-Policy", FILE_CSP)
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                    outpng = cache_path
+                    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                    r3 = None
+                    for _attempt in range(2):
+                        r3 = subprocess.run([PYEXE, os.path.join(ROOT, "pdfpage.py"), real, outpng, page_arg],
+                                            capture_output=True, timeout=90, creationflags=0x08000000)
+                        if r3.returncode == 0:
+                            break
+                        with open(r"D:/open claw/pdfrender-err.log", "a") as _f:
+                            _f.write(time.strftime("[%H:%M:%S] ") + "attempt " + str(_attempt) + " rc=" + str(r3.returncode) + " stderr: " + r3.stderr.decode(errors="replace")[:200] + NL)
+                        time.sleep(1)
+                    if r3 and r3.returncode == 0 and page_arg == "meta":
+                        self._send(200, json.loads(r3.stdout.decode() or "{}")); return
+                    if r3.returncode == 0 and os.path.isfile(outpng):
+                        data = open(outpng, "rb").read()
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/png")
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.send_header("X-Frame-Options", "SAMEORIGIN")
+                        self.send_header("Referrer-Policy", "no-referrer")
+                        self.send_header("Content-Security-Policy", FILE_CSP)
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                except Exception:
+                    pass  # fall through to raw bytes
+            ctype = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg",
+                     ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp",
+                     ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8",
+                     ".csv": "text/csv"}.get(ext, "application/octet-stream")
+            data = open(real, "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            if qs.get("dl") == "1":
+                safe_name = os.path.basename(real).replace('"', "").replace("\r", "").replace("\n", "")
+                self.send_header("Content-Disposition", "attachment; filename=\"" + safe_name + "\"")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.send_header("Referrer-Policy", "no-referrer")
+            # Untrusted agent exports are previewed in an iframe. Sandboxing
+            # stops an HTML/SVG export from reading the app's localStorage.
+            self.send_header("Content-Security-Policy", FILE_CSP)
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.path == "/api/ping":
+            self._send(200, {"ok": True, "build": build_id(), "ui": True})
+            return
+        if self.path == "/favicon.ico":
+            p = os.path.join(ROOT, "favicon.ico")
+            if os.path.exists(p):
+                self._send(200, open(p, "rb").read(), "image/x-icon")
+            else:
+                self._send(404, {"err": "no"})
+            return
+        if self.path == "/api/admin/state":
+            if not app_admin(self):
+                self._send(403, {"err": "app only"}); return
+            self._send(200, admin_state())
+            return
+        if self.path.startswith("/api/") and not self.authed():
+            self._send(401, {"err": "auth"}); return
+        if self.path.startswith("/fonts/"):
+            # self-hosted fonts (audit: Google Fonts was CSP-blocked on every
+            # load). Strict whitelist: woff2 only, straight basename, no traversal.
+            fn = os.path.basename(self.path[len("/fonts/"):])
+            fp = os.path.join(ROOT, "fonts", fn)
+            if fn.endswith(".woff2") and os.path.isfile(fp):
+                self._send(200, open(fp, "rb").read(), "font/woff2")
+            else:
+                self._send(404, {"err": "no"})
+            return
+        if self.path in ("/", "/index.html", "/app", "/v2", "/v3", "/paste"):
+            html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+            if self.path == "/v3" and "shell=1" in (getattr(self, "raw_qs", "") or ""):
+                # the desktop shell loads this URL — mark app mode server-side so
+                # the window controls render without any client-side detection
+                html = html.replace("<body", "<body data-appmode=\"1\"", 1)
+            self._send(200, html.encode() if isinstance(html, str) else html, "text/html; charset=utf-8")
+        elif self.path == "/api/status":
+            u = auth_user(self)
+            owner = is_owner(u)
+            cfg = {}
+            try:
+                cfg = json.load(open(CFG, encoding="utf-8"))
+                model = cfg.get("agents", {}).get("defaults", {}).get("model", {})
+                primary, fb = model.get("primary", "?"), model.get("fallbacks", [])
+            except Exception:
+                primary, fb = "?", []
+            auto = []
+            auto_at = None
+            auto_primary = None
+            auto_fallbacks = None
+            degraded = []
+            pending = {}
+            tiers = {}
+            alert = {}
+            light_at = None
+            agent_chains = {}
+            agent_proposals = {}
+            health = {}
+            try:
+                pending = json.load(open(PENDING_FILE, encoding="utf-8"))
+            except Exception:
+                pending = {}
+            try:
+                alert = json.load(open(ALERT_FILE, encoding="utf-8"))
+            except Exception:
+                alert = {}
+            try:
+                light_at = int(json.load(open(LIGHT_FILE, encoding="utf-8")).get("checked_at") or 0) or None
+            except Exception:
+                light_at = None
+            try:
+                agent_proposals = json.load(open(AGENT_FILE, encoding="utf-8"))
+            except Exception:
+                agent_proposals = {}
+            try:
+                raw = open(AUTO_RESULT, encoding="utf-8").read()
+                auto = [l for l in raw.splitlines()
+                        if re.match(r"\s*\d+\.", l) or "APPLIED" in l]
+                auto_at = int(os.path.getmtime(AUTO_RESULT))
+                am = re.search(r"APPLIED.*?primary:\s*(\S+?),\s*fallbacks:\s*(\d+)", raw)
+                if am:
+                    auto_primary = am.group(1)
+                    auto_fallbacks = int(am.group(2))
+                if "LAST-RESORT" in raw:
+                    for l in raw.splitlines():
+                        dm = re.match(r"\s*-\s+(\S+)\s+\[([^\]]+)\]", l)
+                        if dm:
+                            degraded.append({"ref": dm.group(1), "status": dm.group(2)})
+            except Exception: pass
+            manual = os.path.exists(MANUAL_LOCK)
+            manual_since = int(os.path.getmtime(MANUAL_LOCK)) if manual else None
+            if CLOUD:
+                refs = chain_refs()
+                auto = ["CLOUD CHAIN (direct to providers, auto-failover):"] +                        [f"  {i+1}. {r}" for i, r in enumerate(refs)] +                        ["Live health-ranked list builds as models fail over."]
+                auto_at = int(time.time())
+                auto_primary = primary
+                auto_fallbacks = len(fb)
+                manual, manual_since = False, None
+                degraded = []
+            elif owner and not auto and primary != "?":
+                # result file empty (mid-re-rank or crashed run): never blank the
+                # popover - synthesize the live chain from the config instead
+                auto = (["LIVE CHAIN (rebuilding health data):"] + [f"  1. {primary}"] +
+                        [f"  {i+2}. {r}" for i, r in enumerate(fb)])
+                auto_at = int(time.time())
+                auto_primary = primary
+                auto_fallbacks = len(fb)
+                degraded = []
+            cooling = {}
+            if owner:
+                try:
+                    bs = json.load(open(r"D:\open claw\auto-route\breaker-state.json", encoding="utf-8"))
+                    now = int(time.time())
+                    cooling = {ref: max(0, int(e.get("cool_until", 0)) - now) // 60
+                               for ref, e in bs.items() if int(e.get("cool_until", 0)) > now}
+                except Exception:
+                    cooling = {}
+            models = cfg_models()
+            if not owner:
+                # Non-owner accounts only need model refs/names for the free
+                # models they may use; internal base URLs stay private.
+                models = [{"ref": m.get("ref"), "name": m.get("name")} for m in models
+                          if m.get("ref") in LIMITED_MODELS]
+                auto, auto_at, cooling = [], None, {}
+                auto_primary, auto_fallbacks = None, None
+                manual, manual_since = False, None
+                degraded = []
+                pending, tiers = {}, {}
+                alert, light_at = {}, None
+                agent_chains, agent_proposals, health = {}, {}, {}
+            chain = ([primary] + list(fb)) if (owner and primary != "?") else []
+            if owner and chain and router_state is not None:
+                try:
+                    tiers = {ref: router_state.catalog_entry(ref, ROUTER_CATALOG) for ref in chain}
+                except Exception:
+                    tiers = {}
+                try:
+                    agent_chains = router_state.agent_chains(cfg)
+                except Exception:
+                    agent_chains = {}
+                try:
+                    hdata = json.load(open(HEALTH_FILE, encoding="utf-8"))
+                    for ref in chain:
+                        e = hdata.get(ref) or {}
+                        if e:
+                            health[ref] = {
+                                "ewma_success": e.get("ewma_success"),
+                                "p95_latency_ms": e.get("p95_latency_ms"),
+                                "probes": e.get("probes", 0),
+                                "consecutive_fails": e.get("consecutive_fails", 0),
+                                "last_status": e.get("last_status"),
+                            }
+                except Exception:
+                    health = {}
+            self._send(200, {"gateway_up": True if CLOUD else gateway_up(), "cloud": CLOUD, "primary": primary,
+                             "fallbacks": len(fb), "auto": auto, "auto_at": auto_at,
+                             "auto_primary": auto_primary, "auto_fallbacks": auto_fallbacks,
+                             "manual": manual, "manual_since": manual_since, "chain": chain,
+                             "degraded": degraded, "pending": pending, "tiers": tiers,
+                             "alert": alert, "light_at": light_at,
+                             "agent_chains": agent_chains,
+                             "agent_proposals": agent_proposals, "health": health,
+                             "models": models, "owner": owner, "cooling": cooling})
+        elif self.path == "/api/history":
+            u = auth_user(self)
+            if not is_owner(u):
+                self._send(403, {"error": {"message": "owner only"}}); return
+            self._send(200, {"chats": import_history()})
+        elif self.path == "/api/sync":
+            u = auth_user(self)
+            guest = is_guest(u[0]) or bool(u[2])
+            d = db()
+            rows = d.execute("SELECT id, project, title, ts, pin, msgs FROM chats WHERE user_id=?", (u[0],)).fetchall()
+            pref = d.execute("SELECT data FROM prefs WHERE user_id=?", (u[0],)).fetchone()
+            tombs = [t[0] for t in d.execute("SELECT id FROM deleted_chats").fetchall()]
+            tomset = set(tombs)
+            chats = [{"id": r[0], "project": r[1], "title": r[2], "ts": r[3],
+                      "pin": json.loads(r[4]) if r[4] else None,
+                      "msgs": json.loads(r[5])} for r in rows if r[0] not in tomset]
+            extra_projects = []
+            if not is_owner(u):
+                grants = user_grants(u[0])
+                orow = d.execute("SELECT id FROM users WHERE username='farhan'").fetchone()
+                if orow:
+                    for pr in grants["projects"]:
+                        for r in d.execute("SELECT id, project, title, ts, pin, msgs FROM chats WHERE user_id=? AND project=?",
+                                           (orow[0], pr)).fetchall():
+                            chats.append({"id": "g-" + r[0], "project": r[1], "title": r[2] + " · shared", "ts": r[3],
+                                          "pin": None, "msgs": json.loads(r[5]), "granted": True})
+                        prow = d.execute("SELECT data FROM prefs WHERE user_id=?", (orow[0],)).fetchone()
+                        if prow:
+                            for x in (json.loads(prow[0]) or {}).get("projects", []):
+                                if x.get("id") == pr and all(x.get("id") != e.get("id") for e in extra_projects):
+                                    extra_projects.append({"id": x.get("id"), "name": x.get("name")})
+            d.close()
+            try: prefs_out = json.loads(pref[0]) if pref and pref[0] else None
+            except Exception: prefs_out = None
+            if guest and isinstance(prefs_out, dict):
+                # Guests share the owner's chat row, but not the owner's
+                # private prompt/memory/agent settings.
+                prefs_out = {k: prefs_out[k] for k in ("theme", "projects", "activeProject")
+                             if k in prefs_out}
+            self._send(200, {"user": u[1], "chats": chats, "prefs": prefs_out,
+                             "extra_projects": extra_projects, "tombstones": tombs})
+        elif self.path == "/api/remember_status":
+            u = auth_user(self)
+            if not is_owner(u):
+                self._send(200, {"lines": [], "running": False}); return
+            try:
+                txt = open(BFLOG, encoding="utf-8").read()
+                lines = txt.strip().splitlines()[-6:]
+                running = bool(txt.strip()) and ("backfill done" not in txt[-260:])
+            except Exception:
+                lines, running = [], False
+            self._send(200, {"lines": lines, "running": running})
+        else:
+            self._send(404, {"err": "no"})
+
+    def do_POST(self):
+        try: clen = int(self.headers.get("Content-Length", 0) or 0)
+        except Exception: clen = 0
+        if clen > MAX_BODY:
+            self._send(413, {"err": "request too large"}); return
+        if self.path == "/api/browser/input":
+            # Interactive control of the agent's browser (owner, laptop only).
+            # Maps panel clicks/typing/scroll to gateway CLI actions. One action
+            # at a time (same browser the agent drives); each success
+            # invalidates the view cache so the next poll shows the new state.
+            u = auth_user(self)
+            if not (u and is_owner(u) and not CLOUD):
+                self._send(403, {"err": "owner laptop-only"}); return
+            try:
+                ln = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(ln)) if ln else {}
+            except Exception:
+                self._send(400, {"err": "bad body"}); return
+            kind = body.get("kind", "")
+            _NODE = r"D:\open claw\runtime\node-v24.21.0-win-x64\node.exe"
+            _CLI = r"D:\open claw\runtime\openclaw-2026.12.8\node_modules\openclaw\openclaw.mjs"
+            cli = None
+            if kind == "click":
+                try:
+                    x, y = int(body["x"]), int(body["y"])
+                except Exception:
+                    self._send(400, {"err": "bad coords"}); return
+                cli = [_NODE, _CLI, "browser", "click-coords", str(x), str(y), "--timeout", "15000"]
+            elif kind == "type":
+                txt = str(body.get("text", ""))[:500]
+                if not txt:
+                    self._send(400, {"err": "empty"}); return
+                fn = ("(function(){const el=document.activeElement; "
+                      "if(el&&('value' in el)){el.value=" + json.dumps(txt) +
+                      "; el.dispatchEvent(new Event('input',{bubbles:true})); return true;}"
+                      "return false;})()")
+                cli = [_NODE, _CLI, "browser", "evaluate", "--fn", fn, "--timeout", "15000"]
+            elif kind == "key":
+                key = re.match(r"^[A-Za-z]{1,16}$", str(body.get("key", "")))
+                if not key:
+                    self._send(400, {"err": "bad key"}); return
+                cli = [_NODE, _CLI, "browser", "press", key.group(0), "--timeout", "15000"]
+            elif kind == "scroll":
+                try:
+                    dy = max(-3000, min(3000, int(body.get("dy", 600))))
+                except Exception:
+                    dy = 600
+                cli = [_NODE, _CLI, "browser", "evaluate", "--fn",
+                       "window.scrollBy(0," + str(dy) + "); return true;", "--timeout", "15000"]
+            elif kind == "nav":
+                url = str(body.get("url", "")).strip()[:800]
+                if re.match(r"^www\.", url, re.I):
+                    url = "https://" + url
+                elif not re.match(r"^https?://", url, re.I):
+                    url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(url)
+                cli = [_NODE, _CLI, "browser", "navigate", url, "--timeout", "30000"]
+            elif kind == "back":
+                cli = [_NODE, _CLI, "browser", "evaluate", "--fn", "history.back(); return true;", "--timeout", "15000"]
+            elif kind == "refresh":
+                cli = [_NODE, _CLI, "browser", "evaluate", "--fn", "location.reload(); return true;", "--timeout", "15000"]
+            else:
+                self._send(400, {"err": "bad kind"}); return
+            # CDP fast path: real input events straight to Chrome (sub-second,
+            # no gateway slot). Falls through to the CLI path on any failure.
+            try:
+                import cdp as _cdp
+                if kind == "click":
+                    _cdp.mouse_click(x, y); out = "clicked (cdp)"
+                elif kind == "type":
+                    _cdp.eval_js(fn); out = "typed (cdp)"
+                elif kind == "key":
+                    _cdp.key(key.group(0)); out = key.group(0) + " (cdp)"
+                elif kind == "scroll":
+                    _cdp.wheel(683, 384, dy); out = "scrolled (cdp)"
+                elif kind == "nav":
+                    _cdp.navigate(url); out = "navigated (cdp)"
+                elif kind == "back":
+                    _cdp.eval_js("history.back(); void 0"); out = "back (cdp)"
+                elif kind == "refresh":
+                    _cdp.eval_js("location.reload(); void 0"); out = "refreshed (cdp)"
+                else:
+                    out = None
+                if out is not None:
+                    cache = globals().get("_BVIEW")
+                    if cache is not None:
+                        cache["ts"] = 0
+                    self._send(200, {"ok": True, "out": out, "via": "cdp"})
+                    return
+            except Exception:
+                pass
+            import threading as _thi
+            lock = globals().setdefault("_BRIN_LOCK", _thi.Lock())
+            if not lock.acquire(blocking=False):
+                self._send(429, {"err": "another browser action is running"}); return
+            try:
+                r2 = subprocess.run(cli, capture_output=True, timeout=40,
+                                    cwd=r"D:\open claw", creationflags=0x08000000)
+                ok = r2.returncode == 0
+                out = r2.stdout.decode(errors="replace").strip()[-160:]
+                cache = globals().get("_BVIEW")
+                if cache is not None:
+                    cache["ts"] = 0   # next poll takes a fresh screenshot
+                self._send(200, {"ok": ok, "out": out})
+            except Exception as e:
+                cache = globals().get("_BVIEW")
+                if cache is not None:
+                    cache["ts"] = 0
+                self._send(200, {"ok": False, "err": str(e)[:120]})
+            finally:
+                lock.release()
+            return
+        if self.path in ("/api/login", "/api/auth/register"):
+            self._send(404, {"err": "no"}); return
+        if self.path == "/api/auth/login":
+            n = int(self.headers.get("Content-Length", 0))
+            try: req = json.loads(self.rfile.read(n) or b"{}")
+            except Exception: req = {}
+            name = str(req.get("username", "")).strip().lower()
+            pw = str(req.get("password", ""))
+            if not rate_allow("login:" + rate_ip(self), 20, 300):
+                self._send(429, {"err": "too many attempts, try again later"}); return
+            d = db()
+            try:
+                fl = LOGIN_FAILS.setdefault(name, [0, 0])
+                if fl[1] > time.time():
+                    self._send(429, {"err": "locked, try again in a few minutes"}); return
+                u = d.execute("SELECT id, username, salt, pwhash, coalesce(disabled,0) FROM users WHERE username=?", (name,)).fetchone()
+                if u and u[4]:
+                    self._send(403, {"err": "account disabled by the owner"}); return
+                if not pw_ok(u, pw):
+                    fl[0] += 1
+                    if fl[0] >= 8: fl[1] = time.time() + 300; fl[0] = 0
+                    self._send(401, {"err": "wrong username or password"}); return
+                LOGIN_FAILS[name] = [0, 0]
+                uid = u[0]
+                # Upgrade legacy SHA-256 hashes to PBKDF2 on successful login.
+                if not (u[3] or "").startswith("pbkdf2$"):
+                    salt, ph = hash_pw(pw)
+                    d.execute("UPDATE users SET salt=?, pwhash=? WHERE id=?", (salt, ph, uid))
+                tok = secrets.token_hex(32)
+                now = int(time.time())
+                d.execute("INSERT INTO sessions(token, user_id, created, guest, last_seen, ip, ua, expires) VALUES(?,?,?,?,?,?,?,?)",
+                          (tok, uid, now, 0, now, client_ip(self), client_ua(self), now + SESSION_TTL))
+                d.commit()
+            finally:
+                d.close()
+            self._send(200, {"ok": True, "token": tok, "user": name})
+            return
+        if self.path == "/api/access/request":
+            if not rate_allow("req:" + rate_ip(self), 5, 600):
+                self._send(429, {"err": "too many requests, try later"}); return
+            n = int(self.headers.get("Content-Length", 0))
+            try: req = json.loads(self.rfile.read(n) or b"{}")
+            except Exception: req = {}
+            name = str(req.get("username", "")).strip().lower()
+            pw = str(req.get("password", ""))
+            note = str(req.get("note", ""))[:200]
+            if not re.match(r"^[a-z0-9_]{3,20}$", name) or len(pw) < 6:
+                self._send(400, {"err": "username 3-20 (a-z, 0-9, _) and password 6+ chars"}); return
+            d = db()
+            try:
+                if d.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+                    self._send(409, {"err": "username taken"}); return
+                salt, ph = hash_pw(pw)
+                d.execute("""INSERT INTO access_requests(username, salt, pwhash, note, created) VALUES(?,?,?,?,?)
+                             ON CONFLICT(username) DO UPDATE SET salt=excluded.salt, pwhash=excluded.pwhash,
+                             note=excluded.note, created=excluded.created""",
+                          (name, salt, ph, note, int(time.time())))
+                d.commit()
+            finally:
+                d.close()
+            self._send(200, {"ok": True})
+            return
+        if self.path == "/v1/chat/completions":
+            # Public relay door for the CLOUD box: when the laptop is awake, cloud
+            # Auto forwards here (Bearer = gateway password) for the REAL agent.
+            if self.headers.get("Authorization", "") != "Bearer " + password():
+                self._send(401, {"err": "auth"}); return
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            try:
+                payload = json.loads(self.rfile.read(n) or b"{}")
+            except Exception:
+                self._send(400, {"err": "bad json"}); return
+            r2 = urllib.request.Request(GW + "/v1/chat/completions",
+                    data=json.dumps(payload).encode(), method="POST",
+                    headers={"Authorization": "Bearer " + password(),
+                             "Content-Type": "application/json"})
+            try:
+                r = urllib.request.urlopen(r2, timeout=900)
+            except urllib.error.HTTPError as e:
+                self._send(e.code, e.read()); return
+            except Exception as e:
+                self._send(502, {"error": {"message": str(e)[:160]}}); return
+            self._proxy_ok(r, payload)
+            return
+        if self.path == "/api/app/session":
+            if self.headers.get("X-App-Secret", "") != app_secret():
+                self._send(403, {"err": "no"}); return
+            exp = int(time.time()) + APP_TOKEN_TTL
+            d = db()
+            try:
+                owner = d.execute("""SELECT id FROM users
+                                     WHERE username='farhan' AND coalesce(disabled,0)=0""").fetchone()
+                if not owner:
+                    self._send(403, {"err": "owner account unavailable"}); return
+                uid = owner[0]
+                now = int(time.time())
+                d.execute("DELETE FROM app_tokens WHERE expires < ?", (now,))
+                d.execute("DELETE FROM sessions WHERE coalesce(expires,0)>0 AND expires < ?", (now,))
+                at = secrets.token_hex(32)
+                d.execute("INSERT INTO app_tokens(token, created, expires) VALUES(?,?,?)", (at, now, exp))
+                st = secrets.token_hex(32)
+                d.execute("INSERT INTO sessions(token, user_id, created, guest, last_seen, ip, ua, expires) VALUES(?,?,?,?,?,?,?,?)",
+                          (st, uid, now, 0, now, client_ip(self), client_ua(self), now + SESSION_TTL))
+                d.commit()
+            finally:
+                d.close()
+            self._send(200, {"app_token": at, "user_token": st, "expires": exp})
+            return
+        if self.path.startswith("/api/admin/"):
+            if not app_admin(self):
+                self._send(403, {"err": "app only"}); return
+            n = int(self.headers.get("Content-Length", 0))
+            try: req = json.loads(self.rfile.read(n) or b"{}")
+            except Exception: req = {}
+            d = db()
+            try:
+                if self.path == "/api/admin/approve":
+                    r = d.execute("SELECT username, salt, pwhash FROM access_requests WHERE id=?",
+                                  (int(req.get("id") or 0),)).fetchone()
+                    if not r: self._send(404, {"err": "request gone"}); return
+                    name, salt, ph = r
+                    if d.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+                        self._send(409, {"err": "username taken"}); return
+                    d.execute("INSERT INTO users(username, salt, pwhash, created) VALUES(?,?,?,?)",
+                              (name, salt, ph, int(time.time())))
+                    d.execute("DELETE FROM access_requests WHERE id=?", (int(req.get("id")),))
+                    d.commit()
+                    self._send(200, {"ok": True, "username": name})
+                    return
+                if self.path == "/api/admin/deny":
+                    d.execute("DELETE FROM access_requests WHERE id=?", (int(req.get("id") or 0),))
+                    d.commit()
+                    self._send(200, {"ok": True}); return
+                if self.path == "/api/admin/user":
+                    name = str(req.get("username", "")).strip().lower()
+                    action = str(req.get("action", ""))
+                    u = d.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()
+                    if not u: self._send(404, {"err": "no user"}); return
+                    if name == "farhan" and action in ("disable", "delete", "signout"):
+                        self._send(400, {"err": "cannot do that to the owner"}); return
+                    if action == "disable":
+                        d.execute("UPDATE users SET disabled=1 WHERE id=?", (u[0],))
+                        d.execute("DELETE FROM sessions WHERE user_id=?", (u[0],))
+                    elif action == "enable":
+                        d.execute("UPDATE users SET disabled=0 WHERE id=?", (u[0],))
+                    elif action == "signout":
+                        d.execute("DELETE FROM sessions WHERE user_id=?", (u[0],))
+                    elif action == "delete":
+                        d.execute("DELETE FROM sessions WHERE user_id=?", (u[0],))
+                        d.execute("DELETE FROM chats WHERE user_id=?", (u[0],))
+                        d.execute("DELETE FROM prefs WHERE user_id=?", (u[0],))
+                        d.execute("DELETE FROM guests WHERE user_id=?", (u[0],))
+                        d.execute("DELETE FROM users WHERE id=?", (u[0],))
+                    else:
+                        self._send(400, {"err": "unknown action"}); return
+                    d.commit()
+                    self._send(200, {"ok": True}); return
+                if self.path == "/api/admin/access":
+                    name = str(req.get("username", "")).strip().lower()
+                    d2 = db()
+                    try:
+                        row = d2.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()
+                    finally:
+                        d2.close()
+                    if not row:
+                        self._send(404, {"err": "no such user"}); return
+                    if req.get("op") == "set":
+                        set_user_grants(row[0], bool(req.get("agent")), req.get("projects") or [])
+                        self._send(200, {"ok": True, "username": name,
+                                         "agent": bool(req.get("agent")),
+                                         "projects": req.get("projects") or []})
+                        return
+                    g = user_grants(row[0])
+                    self._send(200, {"ok": True, "username": name, **g})
+                    return
+                if self.path == "/api/admin/service":
+                    target = str(req.get("target", ""))
+                    action = str(req.get("action", ""))
+                    if target not in ("gateway", "ui") or action not in ("start", "stop", "restart"):
+                        self._send(400, {"err": "bad target/action"}); return
+                    self._send(200, {"ok": True, "msg": service_action(target, action)})
+                    return
+                if self.path == "/api/admin/guest":
+                    action = str(req.get("action", ""))
+                    if action == "set":
+                        pw = str(req.get("password", ""))
+                        if len(pw) < 6:
+                            self._send(400, {"err": "password needs 6+ characters"}); return
+                        salt, ph = hash_pw(pw)
+                        set_setting("guest_pw", salt + ":" + ph)
+                        self._send(200, {"ok": True}); return
+                    if action == "signout":
+                        d.execute("UPDATE sessions SET revoked=1 WHERE coalesce(guest,0)=1")
+                        d.commit()
+                        self._send(200, {"ok": True}); return
+                    if action == "disable":
+                        d.execute("DELETE FROM settings WHERE key='guest_pw'")
+                        d.execute("UPDATE sessions SET revoked=1 WHERE coalesce(guest,0)=1")
+                        d.commit()
+                        self._send(200, {"ok": True}); return
+                    self._send(400, {"err": "unknown action"}); return
+            finally:
+                d.close()
+            self._send(404, {"err": "no"}); return
+        if self.path == "/api/guest/login":
+            if not rate_allow("guest:" + rate_ip(self), 20, 300):
+                self._send(429, {"err": "too many attempts, try again later"}); return
+            n = int(self.headers.get("Content-Length", 0))
+            try: req = json.loads(self.rfile.read(n) or b"{}")
+            except Exception: req = {}
+            pw = str(req.get("password", ""))
+            if not setting("guest_pw"):
+                self._send(403, {"err": "guest access is off"}); return
+            if not guest_pw_ok(pw):
+                self._send(401, {"err": "wrong guest password"}); return
+            d = db()
+            try:
+                # Guests share the owner's chats (same account), but the session is
+                # flagged so the control panel stays app-only and deletions are blocked.
+                owner = d.execute("""SELECT id, username FROM users
+                                     WHERE coalesce(is_guest,0)=0 AND coalesce(disabled,0)=0
+                                     ORDER BY id LIMIT 1""").fetchone()
+                if not owner:
+                    self._send(403, {"err": "owner account unavailable"}); return
+                tok = secrets.token_hex(32)
+                now = int(time.time())
+                d.execute("INSERT INTO sessions(token, user_id, created, guest, last_seen, ip, ua, expires) VALUES(?,?,?,?,?,?,?,?)",
+                          (tok, owner[0], now, 1, now, client_ip(self), client_ua(self), now + GUEST_TTL))
+                d.commit()
+            finally:
+                d.close()
+            self._send(200, {"ok": True, "token": tok})
+            return
+        if self.path == "/api/auto/execute":
+            # APScheduler runner (laptop-local): loopback + bridge key only
+            if self.client_address[0] not in ("127.0.0.1", "::1"):
+                self._send(403, {"err": "loopback only"}); return
+            if self.headers.get("X-Bridge-Key", "") != bridge_key():
+                self._send(403, {"err": "bad bridge key"}); return
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            try: req = json.loads(self.rfile.read(n) or b"{}")
+            except Exception: req = {}
+            aid = str(req.get("id", ""))[:32]
+            auid = int(req.get("user_id") or 1)
+            import threading as _th3
+            _th3.Thread(target=_auto_exec, args=(aid, auid), daemon=True).start()
+            self._send(200, {"ok": True, "executing": aid}); return
+        u = auth_user(self)
+        if not u:
+            self._send(401, {"err": "auth"}); return
+        if self.path == "/api/auth/logout":
+            d = db()
+            try:
+                d.execute("DELETE FROM sessions WHERE token=?", (self.headers.get("X-Auth-Token", ""),))
+                d.commit()
+            finally:
+                d.close()
+            self._send(200, {"ok": True}); return
+        guest = is_guest(u[0]) or bool(u[2])
+        owner = is_owner(u)
+        if self.path == "/api/chat":
+            if not rate_allow("chat:" + self.headers.get("X-Auth-Token", "")[:64], 40, 60):
+                self._send(429, {"error": {"message": "too many messages — slow down"}}); return
+            try:
+                d2 = db()
+                d2.execute("UPDATE sessions SET last_chat=? WHERE token=?",
+                           (int(time.time()), self.headers.get("X-Auth-Token", "")))
+                d2.commit()
+                d2.close()
+            except Exception:
+                pass
+        if self.path == "/api/sync":
+            if not rate_allow("sync:" + self.headers.get("X-Auth-Token", "")[:64], 120, 60):
+                self._send(429, {"err": "too many syncs"}); return
+            n = int(self.headers.get("Content-Length", 0))
+            try: req = json.loads(self.rfile.read(n) or b"{}")
+            except Exception: self._send(400, {"err": "bad json"}); return
+            if not isinstance(req, dict):
+                self._send(400, {"err": "bad json"}); return
+            chats = req.get("chats") or []
+            deleted = req.get("deleted") or []
+            tombs = set(str(t)[:64] for t in (req.get("tombstones") or []))
+            if not isinstance(chats, list) or not isinstance(deleted, list):
+                self._send(400, {"err": "bad sync payload"}); return
+            if guest:
+                deleted = []  # shared chats: guests cannot delete the owner's history
+                # A tombstone is also a delete request. Guests may extend a
+                # shared chat, but must never erase or hide the owner's history.
+                tombs = set()
+            deleted = [str(x)[:64] for x in deleted] + [t for t in tombs]
+            d = db()
+            try:
+                for t in tombs:
+                    d.execute("INSERT OR IGNORE INTO deleted_chats(id, ts) VALUES(?,?)", (t, int(time.time())))
+            except Exception:
+                pass
+            saved = 0
+            try:
+                # Upsert, never delete-all: a client with a partial/empty store
+                # must not be able to wipe every chat on the server.
+                for cid in deleted[:200]:
+                    cid = str(cid)[:80]
+                    if ID_RE.match(cid):
+                        d.execute("DELETE FROM chats WHERE user_id=? AND id=?", (u[0], cid))
+                for c in chats[:200]:
+                    if not isinstance(c, dict):
+                        continue
+                    cid = str(c.get("id", ""))[:80]
+                    if cid in tombs:   # tombstoned: never resurrect
+                        continue
+                    if not ID_RE.match(cid):
+                        continue
+                    project = str(c.get("project", ""))[:80]
+                    if not ID_RE.match(project):
+                        project = "p1"
+                    title = str(c.get("title", ""))[:200]
+                    try: ts = int(c.get("ts") or 0)
+                    except Exception: ts = 0
+                    pin = clean_pin(c.get("pin"))
+                    _allow = allowed_refs()
+                    if pin and _allow and pin.get("model") not in _allow:
+                        pin = None
+                    if guest and pin and pin.get("model") not in LIMITED_MODELS:
+                        pin = None
+                    msgs = clean_msgs(c.get("msgs"))
+                    if guest:
+                        ex = d.execute("SELECT project, title, ts, pin, msgs FROM chats WHERE user_id=? AND id=?",
+                                       (u[0], cid)).fetchone()
+                        if ex:
+                            try: old_msgs = json.loads(ex[4] or "[]")
+                            except Exception: old_msgs = []
+                            if not isinstance(old_msgs, list):
+                                old_msgs = []
+                            old_keys = [msg_key(m) for m in old_msgs]
+                            new_keys = [msg_key(m) for m in msgs]
+                            # Shared-link safety: a guest may extend the owner's
+                            # conversation, never truncate or rewrite it, and may
+                            # not rename it, move it, or change its model pin.
+                            if len(new_keys) < len(old_keys) or new_keys[:len(old_keys)] != old_keys:
+                                continue
+                            d.execute("UPDATE chats SET ts=?, msgs=? WHERE user_id=? AND id=?",
+                                      (max(ts, int(ex[2] or 0)), json.dumps(msgs), u[0], cid))
+                            saved += 1
+                            continue
+                    d.execute("INSERT OR REPLACE INTO chats(user_id, id, project, title, ts, pin, msgs) VALUES(?,?,?,?,?,?,?)",
+                              (u[0], cid, project, title, ts,
+                               json.dumps(pin) if pin else None, json.dumps(msgs)))
+                    saved += 1
+                if not guest:
+                    old = d.execute("SELECT data FROM prefs WHERE user_id=?", (u[0],)).fetchone()
+                    try: prefs_old = json.loads(old[0]) if old else {}
+                    except Exception: prefs_old = {}
+                    prefs_new = clean_prefs(req.get("prefs"), prefs_old)
+                    d.execute("INSERT OR REPLACE INTO prefs(user_id, data) VALUES(?,?)",
+                              (u[0], json.dumps(prefs_new)))
+                d.commit()
+            finally:
+                d.close()
+            self._send(200, {"ok": True, "saved": saved})
+            return
+        if self.path == "/api/clear":
+            if not owner:
+                self._send(403, {"err": "owner only"}); return
+            d = db()
+            try:
+                d.execute("DELETE FROM chats WHERE user_id=?", (u[0],))
+                d.execute("DELETE FROM prefs WHERE user_id=?", (u[0],))
+                d.commit()
+            finally:
+                d.close()
+            self._send(200, {"ok": True})
+            return
+        if self.path == "/api/remember":
+            if not owner:
+                self._send(403, {"err": "owner only"}); return
+            import tempfile
+            n = int(self.headers.get("Content-Length", 0))
+            try: req = json.loads(self.rfile.read(n) or b"{}")
+            except Exception: self._send(400, {"err": "bad json"}); return
+            if not isinstance(req, dict):
+                self._send(400, {"err": "bad json"}); return
+            name = re.sub(r"[^a-zA-Z0-9_-]", "", str(req.get("name", "chat")))[:40] or "chat"
+            text = str(req.get("text", ""))[:60000]
+            if not text.strip():
+                self._send(400, {"err": "empty"}); return
+            tf = os.path.join(tempfile.gettempdir(), "cog_" + name + ".txt")
+            open(tf, "w", encoding="utf-8").write(text)
+            if not os.path.exists(REMEMBER):
+                self._send(200, {"ok": True, "queued": "cloud-skip"}); return
+            subprocess.Popen([PYEXE, REMEMBER, "--file", tf, "--name", name],
+                             creationflags=0x08000000,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._send(200, {"ok": True, "queued": name})
+            return
+        if self.path == "/api/remember_all":
+            if not owner:
+                self._send(403, {"err": "owner only"}); return
+            if not rate_allow("remember_all", 1, 60):
+                self._send(429, {"err": "backfill already starting"}); return
+            if not os.path.exists(BACKFILL):
+                self._send(200, {"ok": True, "started": False}); return
+            subprocess.Popen([PYEXE, BACKFILL],
+                             creationflags=0x08000000,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._send(200, {"ok": True, "started": True})
+            return
+        if self.path.startswith("/api/auto/"):
+            au = auth_user(self)
+            if not au:
+                self._send(401, {"err": "auth"}); return
+            if is_guest(au[0]) or au[2]:
+                self._send(403, {"err": "guests cannot use automations"}); return
+            try:
+                an = int(self.headers.get("Content-Length", 0) or 0)
+                req = json.loads(self.rfile.read(an) or b"{}")
+            except Exception:
+                req = {}
+            if not isinstance(req, dict):
+                req = {}
+            op = self.path.rsplit("/", 1)[-1]
+            d3 = db()
+            try:
+                if op == "list":
+                    if is_owner(au):
+                        rows = d3.execute("""SELECT a.id, a.name, a.prompt, a.schedule, a.project, a.enabled,
+                                                    a.created, a.last_run, a.last_status, u.username,
+                                                    coalesce(a.fail_streak,0)
+                                             FROM automations a LEFT JOIN users u ON u.id=a.user_id
+                                             ORDER BY a.created""").fetchall()
+                    else:
+                        rows = d3.execute("""SELECT a.id, a.name, a.prompt, a.schedule, a.project, a.enabled,
+                                                    a.created, a.last_run, a.last_status, u.username,
+                                                    coalesce(a.fail_streak,0)
+                                             FROM automations a LEFT JOIN users u ON u.id=a.user_id
+                                             WHERE a.user_id=? ORDER BY a.created""", (au[0],)).fetchall()
+                    out = [{"id": r[0], "name": r[1], "prompt": r[2], "schedule": json.loads(r[3]),
+                            "project": r[4], "enabled": bool(r[5]), "created": r[6],
+                            "last_run": r[7], "last_status": r[8], "user": r[9] or "?",
+                            "fail_streak": r[10] if len(r) > 10 else 0} for r in rows]
+                    self._send(200, {"automations": out, "cloud": CLOUD}); return
+                if op == "create":
+                    name = str(req.get("name", "")).strip()[:60]
+                    prompt = str(req.get("prompt", "")).strip()[:4000]
+                    schedule = req.get("schedule") or {}
+                    project = str(req.get("project", "pauto"))[:64]
+                    if not name or not prompt or _auto_parse(json.dumps(schedule)) is None:
+                        self._send(400, {"err": "name, prompt and a valid schedule are required"}); return
+                    aid = "auto" + secrets.token_hex(4)
+                    d3.execute("INSERT INTO automations(id, name, prompt, schedule, project, enabled, created, user_id) VALUES(?,?,?,?,?,1,?,?)",
+                               (aid, name, prompt, json.dumps(schedule), project, int(time.time()), au[0]))
+                    d3.commit()
+                    self._send(200, {"ok": True, "id": aid}); return
+                if op in ("delete", "toggle", "runnow"):
+                    aid = str(req.get("id", ""))[:32]
+                    own = d3.execute("SELECT user_id FROM automations WHERE id=?", (aid,)).fetchone()
+                    if not own or (own[0] != au[0] and not is_owner(au)):
+                        self._send(403, {"err": "not your automation"}); return
+                    if op == "delete":
+                        d3.execute("DELETE FROM automations WHERE id=?", (aid,))
+                    elif op == "toggle":
+                        d3.execute("UPDATE automations SET enabled = 1-enabled WHERE id=?", (aid,))
+                    elif op == "runnow":
+                        d3.execute("UPDATE automations SET last_run=? WHERE id=?", (int(time.time()), aid))
+                        d3.commit()
+                        import threading as _th2
+                        _th2.Thread(target=_auto_exec, args=(aid,), kwargs={"force": True}, daemon=True).start()
+                    d3.commit()
+                    self._send(200, {"ok": True}); return
+                self._send(404, {"err": "no"}); return
+            finally:
+                d3.close()
+        if self.path != "/api/chat":
+            self._send(404, {"err": "no"}); return
+        n = int(self.headers.get("Content-Length", 0))
+        try: req = json.loads(self.rfile.read(n) or b"{}")
+        except Exception: self._send(400, {"error": {"message": "bad json"}}); return
+        if not isinstance(req, dict) or not isinstance(req.get("messages"), list):
+            self._send(400, {"error": {"message": "messages required"}}); return
+        if len(req.get("messages") or []) > 100:
+            self._send(400, {"error": {"message": "too many messages"}}); return
+        chat_mode = str(req.get("mode") or "full")
+        if chat_mode not in AGENT_MODES:
+            chat_mode = "full"
+        # Internal routing field: OpenAI-compatible providers (notably Google)
+        # reject unknown top-level keys, so never forward it.
+        req.pop("mode", None)
+        chat_user = auth_user(self)
+        chat_grants = user_grants(chat_user[0]) if chat_user else {"agent": False, "projects": []}
+        pin = req.pop("pin", None)
+        agent_val = req.pop("agent", None)  # internal field — never leak to providers (Google 400s on unknown fields)
+        if pin is not None and not isinstance(pin, dict):
+            pin = None
+        if isinstance(pin, dict) and pin.get("mode") == "direct":
+            raw_ref = str(pin.get("model", ""))[:120]
+            pin = clean_pin(pin)
+            if not pin and raw_ref not in DEPRECATED_PINS:
+                self._send(400, {"error": {"message": "bad model pin"}}); return
+            # A deprecated pin becomes None here -> Auto/agent, not a 400, so
+            # browsers still holding the old FASTMODEL keep working.
+        else:
+            pin = None
+        has_img = any(message_has_image(m) for m in (req.get("messages") or []))
+        if not owner and not pin and not chat_grants["agent"]:
+            # Guests and ordinary accounts get model access only — never the
+            # owner's gateway agent (memory, workspace, tools) — UNLESS the owner
+            # explicitly granted them agent access in the control panel.
+            pin = {"mode": "direct", "model": GUEST_MODEL}
+        if has_img:
+            # Pictures used to be forced onto the direct vision model because a
+            # text-only chain head silently dropped them. The agent can read
+            # images itself now (nemotron VL is primary) and it is the only
+            # path with tools, so an agent-capable owner chat keeps the agent.
+            # Direct vision stays for guests, explicit pins, and a text-only
+            # head. (15 Dec: "it should be able to do it".)
+            head = (chain_refs() or [""])[0]
+            hl = head.lower()
+            head_vision = head in VISION_MODELS or "vl" in hl or "vision" in hl
+            agent_capable = ((owner or chat_grants["agent"])
+                             and chat_mode in ("full", "auto", "research"))
+            user_pinned = bool(pin) and pin.get("mode") == "direct"
+            if user_pinned or not (agent_capable and head_vision):
+                if not (pin and pin.get("mode") == "direct" and pin.get("model") in VISION_MODELS):
+                    pin = {"mode": "direct", "model": VISION_MODEL}
+        if not owner and pin and pin.get("model") not in LIMITED_MODELS:
+            self._send(403, {"error": {"message": "that model is not available to this account"}}); return
+        if (owner and not guest and not has_img
+                and chat_mode in ("full", "auto", "research")
+                and _github_report_intent(req.get("messages"))):
+            if self._github_fast_chat():
+                return
+            # Never hand a failed GitHub report to the agent: a wedged gateway
+            # used to turn a 45s generator timeout into a 25-minute empty turn.
+            self._sse_text("I couldn't build the GitHub report just now — the generator "
+                           "timed out or GitHub was unreachable. Nothing was invented, and "
+                           "the request is still here. Please try again in a minute.")
+            return
+        if pin and pin.get("mode") == "direct":
+            ref = pin.get("model", "")
+            try:
+                prov, mid = ref.split("/", 1)
+            except ValueError:
+                self._send(400, {"error": {"message": "bad model ref"}}); return
+            cfg = json.load(open(CFG, encoding="utf-8"))
+            p = cfg["models"]["providers"].get(prov)
+            if not p:
+                self._send(400, {"error": {"message": "unknown model " + ref}}); return
+            payload = dict(req); payload["model"] = mid
+            if owner and not guest:
+                # A pinned/direct model is still Covlnt, but it has no local
+                # tools. State that once so it cannot fake file or shell work.
+                dms = payload.get("messages") or []
+                idnote = (COVLNT_CORE + "\n\n" + _covlnt_env(agent_val) +
+                          "\n\nThis is a direct model call: you have no local tools in "
+                          "this mode. Do not claim to read files or run commands; be honest "
+                          "about that and answer with what you can.")
+                if dms and isinstance(dms[0], dict) and dms[0].get("role") == "system":
+                    dms[0] = dict(dms[0])
+                    dms[0]["content"] = idnote + "\n\n" + str(dms[0].get("content") or "")
+                else:
+                    dms = [{"role": "system", "content": idnote}] + dms
+                payload["messages"] = dms
+            url = p["baseUrl"].rstrip("/") + "/chat/completions"
+            hdrs = {"Authorization": "Bearer " + (secret_ref_value(cfg, p.get("apiKey")) or "none"), "Content-Type": "application/json", "User-Agent": UA}
+            hdrs.update(p.get("headers", {}))
+        elif CLOUD:
+            payload = dict(req)
+            # Best of both: when the laptop is awake, Auto rides the REAL agent
+            # (tools, memory, files). OWNER ONLY — guests must never reach the
+            # laptop's shell. Offline/failed -> the direct chain below.
+            if (is_owner(chat_user) or chat_grants["agent"]) and laptop_gw_up():
+                gpl = dict(payload); gpl["model"] = "openclaw/" + (str(agent_val or "main")[:40] or "main")
+                gms = gpl.get("messages") or []
+                if gms and gms[0].get("role") == "system":
+                    gms[0] = dict(gms[0]); gms[0]["content"] = _agent_system_text(chat_mode, gms, agent_val) + "\n\n" + str(gms[0].get("content") or "")
+                else:
+                    gms = [{"role": "system", "content": _agent_system_text(chat_mode, gms, agent_val)}] + gms
+                gpl["messages"] = gms
+                r2 = urllib.request.Request(LAPTOP_GW + "/v1/chat/completions",
+                        data=json.dumps(gpl).encode(), method="POST",
+                        headers={"Authorization": "Bearer " + password(),
+                                 "Content-Type": "application/json"})
+                try:
+                    r = urllib.request.urlopen(r2, timeout=120)
+                    self._proxy_ok(r, gpl)
+                    return
+                except urllib.error.HTTPError as e:
+                    try: e.read()
+                    except Exception: pass
+                except Exception:
+                    pass
+                GW_REACH["ok"] = False; GW_REACH["t"] = time.time()
+            now = time.time()
+            refs = chain_refs()
+            fresh = [r for r in refs if CHAIN_FAIL.get(r, 0) < now - 600]
+            order = (fresh or refs) + [r for r in refs if r not in (fresh or refs)]
+            # Fallback honesty: the direct chain has NO tools - without this note
+            # the model hallucinates elaborate "I cannot access your device"
+            # walls (5 Nov). State the situation, keep the help flowing.
+            pl0 = payload.get("messages") or []
+            fbnote = (COVLNT_CORE + "\n\n" + _covlnt_env(agent_val) + "\n\n"
+                      "[System note] The user's full agent (with shell/file tools) is "
+                      "temporarily unreachable, so you are answering directly. You have no "
+                      "tool access in this mode: do not claim you are reading local files or "
+                      "running commands, and do not refuse outright. Answer from knowledge, "
+                      "do the thinking work, and mention once that the full agent with tools "
+                      "will be back shortly for anything that needs real execution.")
+            has_sys = bool(pl0) and pl0[0].get("role") == "system"
+            if has_sys:
+                payload["messages"] = [dict(pl0[0]), {"role": "system", "content": fbnote}] + pl0[1:]
+            else:
+                payload["messages"] = [{"role": "system", "content": fbnote}] + pl0
+            last_err = None
+            for ref in order:
+                spec = provider_spec(ref)
+                if not spec:
+                    continue
+                base, key, mid, headers = spec
+                pl = dict(payload); pl["model"] = mid
+                r2 = urllib.request.Request(base.rstrip("/") + "/chat/completions",
+                        data=json.dumps(pl).encode(), method="POST",
+                        headers={"Authorization": "Bearer " + key,
+                                 "Content-Type": "application/json",
+                                 "User-Agent": UA, **(headers or {})})
+                try:
+                    r = urllib.request.urlopen(r2, timeout=180)
+                except urllib.error.HTTPError as e:
+                    body = e.read()
+                    last_err = (e.code, body)
+                    if e.code in (401, 402, 403, 404):
+                        CHAIN_FAIL[ref] = now
+                    continue
+                except Exception as e:
+                    last_err = (0, str(e).encode())
+                    CHAIN_FAIL[ref] = now
+                    continue
+                try:
+                    self._proxy_ok(r, pl, ref)
+                except _CloudEmpty:
+                    CHAIN_FAIL[ref] = time.time()
+                    continue
+                return
+            self._send(502, {"error": {"message": "all cloud models failed; last: %s" %
+                          (str(last_err[0]) + " " + last_err[1].decode(errors="replace")[:160]
+                           if last_err else "chain empty")}})
+            return
+        else:
+            agent = str(agent_val or "main")[:40]
+            if not re.match(r"^[a-zA-Z0-9_-]{1,40}$", agent):
+                agent = "main"
+            payload = dict(req); payload["model"] = "openclaw/" + agent
+            ms = payload.get("messages") or []
+            if ms and ms[0].get("role") == "system":
+                ms[0] = dict(ms[0]); ms[0]["content"] = _agent_system_text(chat_mode, ms, agent) + "\n\n" + str(ms[0].get("content") or "")
+            else:
+                ms = [{"role": "system", "content": _agent_system_text(chat_mode, ms, agent)}] + ms
+            payload["messages"] = ms
+            self._agent_chat(payload)
+            return
+        body = json.dumps(payload).encode()
+        r2 = urllib.request.Request(url, data=body, method="POST", headers=hdrs)
+        try:
+            r = urllib.request.urlopen(r2, timeout=180)
+        except urllib.error.HTTPError as e:
+            self._send(e.code, e.read()); return
+        except Exception as e:
+            self._send(502, {"error": {"message": str(e)[:200]}}); return
+        self._proxy_ok(r, payload)
+
+    def _github_cached_summary(self, max_age=14 * 86400):
+        """Newest verified report when GitHub's public API is rate-limited.
+
+        The owner still gets a real PDF and a visible download card; nothing is
+        regenerated or invented. Only sidecars whose PDF is present and >1 KB
+        are eligible.
+        """
+        try:
+            import glob
+            best = None
+            for sp in glob.glob(os.path.join(r"D:\Covlnt Exports",
+                                             "GitHub-Annesha-Report-*.json")):
+                pp = os.path.splitext(sp)[0] + ".pdf"
+                try:
+                    if not (os.path.isfile(pp) and os.path.getsize(pp) >= 1024):
+                        continue
+                    age = time.time() - os.path.getmtime(pp)
+                    if age < 0 or age > max_age:
+                        continue
+                    s = json.load(open(sp, encoding="utf-8"))
+                    if not isinstance(s, dict):
+                        continue
+                    # The sidecar can carry a stale path; the sibling PDF is
+                    # what the download card must point at.
+                    s["pdf"] = pp
+                    stamp = os.path.getmtime(pp)
+                    if best is None or stamp > best[0]:
+                        best = (stamp, s)
+                except Exception:
+                    continue
+            return best[1] if best else None
+        except Exception:
+            return None
+
+    def _github_fast_chat(self):
+        """Deterministic GitHub/Annesha report path for owner Auto requests."""
+        out = os.path.join(r"D:\Covlnt Exports",
+                           "GitHub-Annesha-Report-" + time.strftime("%Y-%m-%d") + ".pdf")
+        side = os.path.splitext(out)[0] + ".json"
+        summary = None
+        cached = False
+        try:
+            if (os.path.isfile(out) and os.path.isfile(side)
+                    and time.time() - os.path.getmtime(out) < 600):
+                summary = json.load(open(side, encoding="utf-8"))
+            if not summary:
+                cmd = [PYEXE, GITHUB_FAST, "--out", out]
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        text=True, encoding="utf-8", errors="replace",
+                                        cwd=os.path.dirname(GITHUB_FAST))
+                stdout = stderr = ""
+                try:
+                    stdout, stderr = proc.communicate(timeout=45)
+                except subprocess.TimeoutExpired:
+                    # Kill the whole tree: Edge/Chrome children can otherwise
+                    # keep the pipe open after the Python helper is gone.
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                                   capture_output=True)
+                    try:
+                        proc.communicate(timeout=5)
+                    except Exception:
+                        pass
+                    print("[github-fast] timed out after 45s", flush=True)
+                if proc.returncode != 0:
+                    print("[github-fast] script exit %s: %s" %
+                          (proc.returncode, (stderr or stdout or "")[-500:]), flush=True)
+                    summary = self._github_cached_summary()
+                    cached = bool(summary)
+                if not summary:
+                    for line in (stdout or "").splitlines():
+                        if line.startswith("SUMMARY_JSON:"):
+                            summary = json.loads(line[len("SUMMARY_JSON:"):])
+                            break
+                    if not summary:
+                        print("[github-fast] no summary in script output", flush=True)
+                        summary = self._github_cached_summary()
+                        cached = bool(summary)
+                if summary and not cached:
+                    try:
+                        with open(side, "w", encoding="utf-8") as f:
+                            json.dump(summary, f, ensure_ascii=False, indent=2)
+                    except Exception:
+                        pass
+        except Exception as e:
+            print("[github-fast] failed: %s" % str(e)[:300], flush=True)
+            summary = self._github_cached_summary()
+            cached = bool(summary)
+        if not summary:
+            return False
+        pdf_path = str(summary.get("pdf") or out)
+        if not os.path.isfile(pdf_path) or os.path.getsize(pdf_path) < 1024:
+            # A failed generation may leave a missing/partial PDF. Serve the
+            # newest verified report instead, never a broken download card.
+            if not cached:
+                summary = self._github_cached_summary()
+                cached = bool(summary)
+                pdf_path = str((summary or {}).get("pdf") or out)
+            if not summary or not os.path.isfile(pdf_path) or os.path.getsize(pdf_path) < 1024:
+                print("[github-fast] PDF missing or too small", flush=True)
+                return False
+        text = _github_fast_summary(summary)
+        if not text:
+            return False
+        if cached:
+            text = ("**Note:** GitHub's public API is rate-limited right now, so this is the "
+                    "most recent verified report (the PDF is unchanged and still downloadable).\n\n"
+                    + text)
+        self._sse_text(text)
+        return True
+
+    def _sse_text(self, text):
+        """Send one complete assistant message over the UI's SSE protocol."""
+        cid = "chatcmpl_github_" + secrets.token_hex(6)
+        now = int(time.time())
+        meta = {"id": cid, "object": "chat.completion.chunk",
+                "created": now, "model": "github-report"}
+        chunks = [
+            dict(meta, choices=[{"index": 0, "delta": {"role": "assistant"},
+                                 "finish_reason": None}]),
+            dict(meta, choices=[{"index": 0, "delta": {"content": text},
+                                 "finish_reason": None}]),
+            dict(meta, choices=[{"index": 0, "delta": {},
+                                 "finish_reason": "stop"}]),
+        ]
+        body = "".join("data: " + json.dumps(c) + "\n\n" for c in chunks) + "data: [DONE]\n\n"
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", CSP)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(body.encode("utf-8"))
+            self.wfile.flush()
+        except Exception:
+            pass
+
+    def _agent_chat(self, payload):
+        """Run an agent turn, recovering once from an empty/interrupted stream.
+
+        Free providers can hit a quota wall *after* the agent has already
+        streamed a preamble or run tools. OpenClaw then refuses to switch
+        models (a committed reply must not be replayed), ends the stream, and
+        the UI used to show "(empty reply)". Retry exactly once with an
+        explicit resume note; if that also fails, send a visible status
+        message instead of leaving an empty bubble.
+        """
+        url = GW + "/v1/chat/completions"
+        hdrs = {"Authorization": "Bearer " + password(),
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream"}
+        attempt = 0
+        headers_sent = False
+        while attempt < 2:
+            attempt += 1
+            body = json.dumps(payload).encode()
+            r2 = urllib.request.Request(url, data=body, method="POST", headers=hdrs)
+            try:
+                r = urllib.request.urlopen(r2, timeout=120)
+            except urllib.error.HTTPError as e:
+                raw = e.read()
+                if attempt == 1 and e.code in (408, 425, 429, 500, 502, 503, 504):
+                    print("[agent-recovery] gateway HTTP %s; retrying once" % e.code, flush=True)
+                    payload = _recovery_payload(payload)
+                    time.sleep(1.5)
+                    continue
+                if headers_sent:
+                    self._sse_notice("The agent gateway stopped with HTTP %s before finishing. "
+                                     "Try again in a moment." % e.code)
+                else:
+                    self._send(e.code, raw)
+                return
+            except Exception as e:
+                timed_out = isinstance(e, TimeoutError) or isinstance(
+                    getattr(e, "reason", None), TimeoutError)
+                if timed_out:
+                    # A wedged gateway must not turn into a 2x-timeout loop.
+                    if headers_sent:
+                        self._sse_notice("The agent gateway stopped responding before finishing. "
+                                         "Try again in a moment.")
+                    else:
+                        self._send(504, {"error": {"message":
+                                      "agent gateway timed out after 120s; try again"}})
+                    return
+                if attempt == 1:
+                    print("[agent-recovery] gateway connect failed (%s); retrying once" %
+                          type(e).__name__, flush=True)
+                    payload = _recovery_payload(payload)
+                    time.sleep(1.5)
+                    continue
+                if headers_sent:
+                    self._sse_notice("The agent gateway connection dropped before finishing. "
+                                     "Try again in a moment.")
+                else:
+                    self._send(502, {"error": {"message": str(e)[:200]}})
+                return
+
+            ct = r.headers.get("Content-Type", "application/json")
+            if "event-stream" not in ct:
+                data = r.read()
+                if attempt == 1:
+                    ok = len(data) > 30
+                    try:
+                        j = json.loads(data)
+                        msg = ((j.get("choices") or [{}])[0].get("message") or {})
+                        ok = bool(str(msg.get("content") or "").strip()) or bool(msg.get("tool_calls"))
+                    except Exception:
+                        pass
+                    if not ok:
+                        print("[agent-recovery] empty JSON turn; retrying once", flush=True)
+                        payload = _recovery_payload(payload)
+                        time.sleep(1.2)
+                        continue
+                self._send(200, data)
+                return
+
+            if not headers_sent:
+                self.send_response(200)
+                self.send_header("Content-Type", ct)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Security-Policy", CSP)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.end_headers()
+                headers_sent = True
+            st = self._pump_agent_sse(r)
+            good = st["finish"] and st["finish_reason"] in ("stop", "length") and st["text"] > 0
+            if good:
+                return
+            if attempt == 1:
+                print("[agent-recovery] interrupted turn text=%d tool=%s finish=%s err=%s; "
+                      "retrying once" % (st["text"], st["tool_calls"],
+                                         st["finish_reason"], st["error"]), flush=True)
+                payload = _recovery_payload(payload, st.get("tail") or "")
+                time.sleep(1.2)
+                continue
+            self._sse_notice("The provider chain stopped before it could finish this answer. "
+                             "Your request was not lost. Try again in a minute, or switch to "
+                             "another model with the model picker. No result was invented.")
+            return
+
+    def _pump_agent_sse(self, r):
+        """Forward an agent SSE stream byte-for-byte while measuring it."""
+        st = {"text": 0, "tail": "", "tool_calls": False,
+              "finish": False, "finish_reason": None, "error": False,
+              "run_id": "", "tools": []}
+        buf = ""
+        stalls = 0
+        try:
+            self.connection.settimeout(20)
+        except Exception:
+            pass
+        while True:
+            try:
+                chunk = r.read(1024)
+            except Exception:
+                chunk = None  # read timeout / hiccup -> keepalive, keep pumping
+            if chunk:
+                stalls = 0
+                try:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+                except Exception:
+                    pass
+                buf += chunk.decode("utf-8", "replace")
+                lines = buf.split("\n")
+                buf = lines.pop()
+                for line in lines:
+                    _sse_inspect(line, st)
+            elif chunk is not None:
+                break       # clean EOF = turn finished
+            else:
+                stalls += 1
+                if stalls > 4:    # ~80s of silence: complete with a visible notice
+                    st["error"] = True
+                    break
+                try:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                except Exception:
+                    pass
+        if buf:
+            _sse_inspect(buf, st)
+        return st
+
+    def _sse_notice(self, text):
+        """Append a visible assistant notice to an already-open SSE reply."""
+        try:
+            cid = "chatcmpl_recovery_" + secrets.token_hex(6)
+            now = int(time.time())
+            chunk = {"id": cid, "object": "chat.completion.chunk", "created": now,
+                     "model": "openclaw/main",
+                     "choices": [{"index": 0, "delta": {"content": "\n\n" + text},
+                                  "finish_reason": None}]}
+            end = {"id": cid, "object": "chat.completion.chunk", "created": now,
+                   "model": "openclaw/main",
+                   "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode())
+            self.wfile.write(("data: " + json.dumps(end) + "\n\ndata: [DONE]\n\n").encode())
+            self.wfile.flush()
+        except Exception:
+            pass
+
+    def _proxy_ok(self, r, payload, used_ref=None):
+        ct = r.headers.get("Content-Type", "application/json")
+        if "event-stream" in ct:
+            self.send_response(200)
+            self.send_header("Content-Type", ct)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", CSP)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            # Long agent runs go SILENT between tool rounds (no SSE bytes for
+            # minutes). Middleboxes (funnel, proxies) kill idle connections, and
+            # a killed stream = the "(empty reply)" the user sees while the agent
+            # keeps working. Pump with SSE comments (ignored by parsers) during
+            # silent gaps so the connection survives the whole run.
+            try:
+                self.connection.settimeout(20)
+                while True:
+                    try:
+                        chunk = r.read(1024)
+                    except Exception:
+                        chunk = None  # read timeout / hiccup -> keepalive, keep pumping
+                    if chunk:
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                    elif chunk is not None:
+                        break       # clean EOF = turn finished
+                    else:
+                        self.wfile.write(b": keepalive\n\n")
+                        self.wfile.flush()
+            except Exception:
+                pass
+            return
+        data = r.read()
+        if CLOUD and used_ref and (not data or len(data) < 30):
+            raise _CloudEmpty()
+        self._send(200, data)
+
+class S(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+# ---------- automations: scheduled agent runs ----------
+AUTO_THREAD = None
+AUTO_RUNNING = set()   # automation ids currently executing
+
+def _auto_parse(schedule):
+    try:
+        return json.loads(schedule)
+    except Exception:
+        return None
+
+def _auto_due(a, now):
+    """Due check against last_run. Returns (due, describe)."""
+    sch = _auto_parse(a["schedule"]) or {}
+    kind = sch.get("kind")
+    lastr = a["last_run"] or 0
+    if kind == "interval":
+        mins = max(5, int(sch.get("minutes", 60)))
+        return (now - lastr) >= mins * 60, f"every {mins} min"
+    if kind in ("daily", "weekly"):
+        hh, mm = (sch.get("time") or "06:00").split(":")[:2]
+        try:
+            import datetime as dtmod
+            nowdt = dtmod.datetime.fromtimestamp(now)
+            rundt = nowdt.replace(hour=int(hh), minute=int(mm), second=0, microsecond=0)
+        except Exception:
+            return False, "?"
+        if kind == "weekly":
+            days = sch.get("days") or []
+            if nowdt.weekday() not in days:
+                return False, "weekly"
+        # due if scheduled moment passed today and we haven't run since it
+        if now >= rundt.timestamp() and lastr < rundt.timestamp():
+            daysn = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            desc = f"{kind} at {sch.get('time')}"
+            if kind == "weekly":
+                desc = "weekly on " + ", ".join(daysn[d] for d in days) + " at " + sch.get("time", "?")
+            return True, desc
+        return False, ("daily" if kind == "daily" else "weekly") + " at " + sch.get("time", "?")
+    if kind == "once":
+        at = int(sch.get("at") or 0)
+        return (at and now >= at and lastr == 0), "once"
+    return False, "?"
+
+def _auto_exec(aid, auid=1, force=False):
+    """Run one automation AS ITS OWNER: mint a session, call this server's own
+    /api/chat so the full permission pipeline applies (gateway agent for the
+    owner, relay for agent-granted users, limited direct models otherwise)."""
+    d = db()
+    auid = 1
+    stok = None
+    try:
+        row = d.execute("""SELECT name, prompt, schedule, project, user_id, enabled, coalesce(fail_streak,0)
+                           FROM automations WHERE id=?""", (aid,)).fetchone()
+        if not row:
+            return
+        name, prompt, schedule, project, auid, enabled, streak = (
+            row[0], row[1], row[2], row[3] or "pauto", row[4] or auid, row[5], row[6])
+        if not enabled and not force:
+            return   # paused while the scheduler still had it in memory
+        urow = d.execute("SELECT username FROM users WHERE id=?", (auid,)).fetchone()
+        uname = urow[0] if urow else "farhan"
+        stok = secrets.token_hex(32)
+        now = int(time.time())
+        d.execute("INSERT INTO sessions(token, user_id, created, guest, last_seen, ip, ua, expires) VALUES(?,?,?,?,?,?,?,?)",
+                  (stok, auid, now, 0, now, "automation", "automation-runner", now + 7200))
+        d.execute("UPDATE automations SET last_run=? WHERE id=?", (now, aid))
+        d.commit()
+        try:
+            selfurl = "http://127.0.0.1:" + str(PORT)
+            body = {"agent": "main", "messages": [
+                {"role": "system", "content": "You are running as a SCHEDULED AUTOMATION inside " + uname + "'s Covlnt workspace. Complete the task (you may use your tools when available) and end with a short summary. Today: " + time.strftime("%A %d %B %Y %H:%M")},
+                {"role": "user", "content": prompt}]}
+            gw = urllib.request.Request(selfurl + "/api/chat",
+                    data=json.dumps(body).encode(), method="POST",
+                    headers={"X-Auth-Token": stok, "Content-Type": "application/json"})
+            resp = json.loads(urllib.request.urlopen(gw, timeout=900).read())
+            msg = ((resp.get("choices") or [{}])[0].get("message") or {})
+            reply = (msg.get("content") or msg.get("reasoning_content") or "").strip() or "(agent returned no content)"
+            status = "ok"
+        except Exception as e:
+            reply = "Automation run FAILED: " + str(e)[:200]
+            status = "error: " + str(e)[:120]
+        now_ts = int(time.time())
+        if status == "ok":
+            # Only successful runs become chats. A failing automation must not
+            # spam the sidebar with one "FAILED" chat per schedule tick.
+            cid = "auto" + str(aid)[:6] + str(now_ts)
+            msgs = [{"role": "user", "content": "[automation] " + prompt},
+                    {"role": "assistant", "content": reply}]
+            d.execute("INSERT OR REPLACE INTO chats(user_id, id, project, title, ts, pin, msgs) VALUES(?,?,?,?,?,?,?)",
+                      (auid, cid, project, "\u23f0 " + name + " · " + time.strftime("%d %b %H:%M"),
+                       int(now_ts * 1000), None, json.dumps(msgs)[:4 * 1024 * 1024]))
+            # Retention: keep the newest 200 automation chats per user.
+            d.execute("""DELETE FROM chats WHERE user_id=? AND id LIKE 'auto%' AND id NOT IN
+                         (SELECT id FROM (SELECT id FROM chats WHERE user_id=? AND id LIKE 'auto%'
+                                          ORDER BY ts DESC LIMIT 200))""", (auid, auid))
+            d.execute("UPDATE automations SET last_run=?, last_status=?, fail_streak=0 WHERE id=?",
+                      (now_ts, status, aid))
+        else:
+            streak += 1
+            d.execute("UPDATE automations SET last_run=?, last_status=?, fail_streak=? WHERE id=?",
+                      (now_ts, status, streak, aid))
+            if streak >= 3:
+                try:
+                    with open(r"D:/open claw/automation_alerts.log", "a", encoding="utf-8") as f:
+                        f.write(time.strftime("[%d %b %H:%M:%S] ") + f"{name}: {streak} consecutive failures - {status}\n")
+                except Exception:
+                    pass
+        try:
+            sch = json.loads(schedule) or {}
+            if sch.get("kind") == "once":
+                # A one-off run is finished; disable it so the scheduler stops
+                # re-syncing a past-due job every 30s.
+                d.execute("UPDATE automations SET enabled=0 WHERE id=?", (aid,))
+        except Exception:
+            pass
+        d.commit()
+        logline = f"automation '{name}' {status}"
+    finally:
+        # Automation runs mint a temporary session. Remove it afterwards so
+        # the session table does not grow by one row per scheduled run.
+        try:
+            if stok:
+                d.execute("DELETE FROM sessions WHERE token=?", (stok,))
+                d.commit()
+        except Exception:
+            pass
+        d.close()
+
+def _auto_scheduler():
+    # replaced by the APScheduler process (auto_scheduler.py); kept as no-op for compat
+    pass
+
+if __name__ == "__main__":
+    init_db()
+    if os.name == "nt":
+        # Windows SO_REUSEADDR lets a second server.py bind the same port and
+        # silently steal half the requests (seen 4 Dec: two UIs on 8124). Hold a
+        # named mutex for the process lifetime and exit if one already exists.
+        import ctypes as _ct
+        _UI_MUTEX = _ct.windll.kernel32.CreateMutexW(None, False, "Local\\CovlntUI-8124")
+        if _ct.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            raise SystemExit(0)
+    import threading as _th
+    AUTO_THREAD = _th.Thread(target=_auto_scheduler, daemon=True)
+    AUTO_THREAD.start()
+    with S(("0.0.0.0" if CLOUD else "127.0.0.1", 80 if CLOUD else PORT), H) as s:
+        print("chat ui v2 on http://127.0.0.1:%d" % PORT)
+        s.serve_forever()

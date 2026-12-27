@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS - Personal Unified Desktop Workspace</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            line-height: 1.6;
+            color: #1a1a2e;
+            background: #fafafa;
+            padding: 40px 60px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 60px;
+            border-radius: 12px;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.08);
+        }
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #0d1b3a;
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+        }
+        .subtitle {
+            font-size: 1.1rem;
+            color: #5a6a8a;
+            margin-bottom: 40px;
+            font-weight: 400;
+        }
+        h2 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #0d1b3a;
+            margin: 40px 0 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e8ecf3;
+        }
+        h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1a2a4a;
+            margin: 24px 0 12px;
+        }
+        p {
+            margin-bottom: 12px;
+            color: #3a4a6a;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            font-size: 0.95rem;
+        }
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #e8ecf3;
+        }
+        th {
+            font-weight: 600;
+            color: #0d1b3a;
+            background: #f8f9fc;
+        }
+        td {
+            color: #3a4a6a;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        .tag {
+            display: inline-block;
+            padding: 4px 10px;
+            background: #e8ecf3;
+            color: #1a2a4a;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin: 4px 6px 4px 0;
+        }
+        .tag.key {
+            background: #dbe4f0;
+            color: #0d1b3a;
+        }
+        .section {
+            margin-bottom: 32px;
+        }
+        .footer {
+            margin-top: 60px;
+            padding-top: 24px;
+            border-top: 1px solid #e8ecf3;
+            color: #7a8aa8;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        ul {
+            margin: 12px 0 12px 24px;
+        }
+        li {
+            margin-bottom: 6px;
+            color: #3a4a6a;
+        }
+        .highlight-box {
+            background: #f0f4fb;
+            border-left: 4px solid #2a5ac8;
+            padding: 16px 20px;
+            margin: 16px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        .highlight-box strong {
+            color: #0d1b3a;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>NEXUS</h1>
+        <p class="subtitle">Personal Unified Desktop Workspace — Local-First Tauri 2 App</p>
+
+        <div class="section">
+            <h2>What NEXUS Is</h2>
+            <table>
+                <tr>
+                    <th>Aspect</th>
+                    <th>Details</th>
+                </tr>
+                <tr>
+                    <td><strong>Core idea</strong></td>
+                    <td>One friendly window for mail, calendar, messaging, YouTube, AI chats, and tasks — instead of a browser full of tabs</td>
+                </tr>
+                <tr>
+                    <td><strong>Tech stack</strong></td>
+                    <td>Tauri 2 + React + TypeScript</td>
+                </tr>
+                <tr>
+                    <td><strong>Data philosophy</strong></td>
+                    <td>Personal data stays on your machine; personalization computed locally</td>
+                </tr>
+                <tr>
+                    <td><strong>Current build</strong></td>
+                    <td>0.1.0 · 2026-10-09 · 9f4eb94 (clean, no <code>-dirty</code> suffix)</td>
+                </tr>
+                <tr>
+                    <td><strong>Installed at</strong></td>
+                    <td><code>C:\Users\farha\AppData\Local\NEXUS\nexus-desktop.exe</code></td>
+                </tr>
+                <tr>
+                    <td><strong>Repo</strong></td>
+                    <td>Private: <code>github.com/frhn9204-creator/nexus</code> (61 commits, CI green)</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>Key Features (Shipped & Verified)</h2>
+            <ul>
+                <li><strong>Email</strong> — Full Gmail framework: Compose, folders, user labels, Primary/Promotions/Social/Updates tabs via Gmail search queries</li>
+                <li><strong>Calendar & YouTube</strong> — Connected and live ("Everything connected 3/3")</li>
+                <li><strong>Messaging</strong> — Telegram, Instagram, X/Twitter, WhatsApp drawn <em>inside NEXUS</em> (not separate OS windows); chat lists in the rail; reading/replying stays in platform clients</li>
+                <li><strong>AI Board</strong> — Any OpenAI-compatible provider works via "Add an AI"; keyless ones show "needs a key"</li>
+                <li><strong>Projects</strong> — Attach files/folders as <strong>references</strong> (paths, not copies), so AI gets live context</li>
+                <li><strong>Design</strong> — Prussian palette, Atlas layout (1200px work region at 1440), control radius 4px, platform-coloured messaging rows</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h2>Vault Locations</h2>
+            <table>
+                <tr>
+                    <th>Vault</th>
+                    <th>Path</th>
+                    <th>Purpose</th>
+                </tr>
+                <tr>
+                    <td><strong>NEXUS-vault</strong></td>
+                    <td><code>D:\NEXUS-vault</code></td>
+                    <td>Authoritative docs: decisions, design system, open problems, build/run, machine paths</td>
+                </tr>
+                <tr>
+                    <td><strong>OpenClaw-vault</strong></td>
+                    <td><code>D:\OpenClaw-vault</code></td>
+                    <td>Z.ai imports mentioning NEXUS (search results, research notes)</td>
+                </tr>
+                <tr>
+                    <td><strong>Office-vault</strong></td>
+                    <td><code>D:\Office-vault</code></td>
+                    <td>Separate product idea ("The Office")</td>
+                </tr>
+            </table>
+            <p>The <code>D:\NEXUS-vault</code> is the canonical source — start with <strong><code>00 START HERE.md</code></strong> which links to all other notes in read order.</p>
+        </div>
+
+        <div class="section">
+            <h2>Current Open Problems</h2>
+            <ol>
+                <li><strong>Overall experience/UI still rated "very bad"</strong> — layout fixed, but broader UX issues remain</li>
+                <li><strong>Flash of extra windows on launch</strong> — fixed in code (build hidden → park off-screen → then show), awaiting verification</li>
+                <li><strong>Google OAuth consent screen stuck on "Testing"</strong> — expires refresh tokens after 7 days; must set to "In production" in Google Cloud Console</li>
+                <li><strong>Anthropic key in keychain is actually an OpenAI-format key</strong> — 51-char <code>sk-XTRte…</code> returns 401 from Anthropic</li>
+            </ol>
+        </div>
+
+        <div class="section">
+            <h2>TL;DR</h2>
+            <div class="highlight-box">
+                <p><strong>NEXUS = your personal unified desktop workspace.</strong> It's a Tauri 2 app that replaces browser tabs for email, calendar, YouTube, messaging (4 platforms), AI chats, and tasks — all local-first, with a polished design system and a private repo at <code>github.com/frhn9204-creator/nexus</code>. You use it daily; the current installed build is <strong>0.1.0</strong> from Oct 9, 2026.</p>
+            </div>
+        </div>
+
+        <div class="footer">
+            Generated on 2026-10-31 · OpenClaw Workspace
+        </div>
+    </div>
+</body>
+</html>

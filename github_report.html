@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Profile Analysis Report - frhn9204-creator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #24292f;
+            background: #ffffff;
+            padding: 40px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 60px;
+        }
+        h1 {
+            color: #0969da;
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            border-bottom: 2px solid #0969da;
+            padding-bottom: 12px;
+        }
+        .subtitle {
+            color: #656d76;
+            font-size: 16px;
+            margin-bottom: 32px;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+        .meta-card {
+            background: #f6f8fa;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .meta-label {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #656d76;
+            margin-bottom: 4px;
+        }
+        .meta-value {
+            font-size: 18px;
+            font-weight: 600;
+            color: #24292f;
+        }
+        h2 {
+            color: #24292f;
+            font-size: 22px;
+            font-weight: 600;
+            margin: 36px 0 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #d0d7de;
+        }
+        h3 {
+            color: #24292f;
+            font-size: 18px;
+            font-weight: 600;
+            margin: 24px 0 12px;
+        }
+        .repo-card {
+            background: #f6f8fa;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 16px;
+        }
+        .repo-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+        .repo-name {
+            font-size: 20px;
+            font-weight: 600;
+            color: #0969da;
+            text-decoration: none;
+        }
+        .repo-name:hover {
+            text-decoration: underline;
+        }
+        .repo-visibility {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: #dafbe1;
+            color: #1a7f37;
+        }
+        .repo-description {
+            color: #656d76;
+            margin-bottom: 16px;
+        }
+        .repo-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 14px;
+            color: #656d76;
+        }
+        .repo-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .tech-badge {
+            display: inline-block;
+            background: #eef2f7;
+            color: #0969da;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            margin: 2px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+        }
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #d0d7de;
+        }
+        th {
+            background: #f6f8fa;
+            font-weight: 600;
+            color: #24292f;
+        }
+        tr:hover {
+            background: #f6f8fa;
+        }
+        .search-result {
+            background: #fff8f0;
+            border: 1px solid #f0c28e;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 16px 0;
+        }
+        .search-result.warning {
+            background: #fff5f5;
+            border-color: #ffacaa;
+        }
+        .search-result.success {
+            background: #f0fdf4;
+            border-color: #86efac;
+        }
+        .footer {
+            margin-top: 48px;
+            padding-top: 24px;
+            border-top: 1px solid #d0d7de;
+            color: #656d76;
+            font-size: 14px;
+            text-align: center;
+        }
+        .section-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #d0d7de, transparent);
+            margin: 32px 0;
+        }
+        ul, ol {
+            margin: 12px 0 12px 24px;
+        }
+        li {
+            margin: 6px 0;
+        }
+        code {
+            background: #f6f8fa;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 13px;
+        }
+        .highlight-box {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 16px;
+            margin: 16px 0;
+        }
+        .note {
+            font-size: 13px;
+            color: #92400e;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>GitHub Profile Analysis Report</h1>
+        <p class="subtitle">Account: <strong>frhn9204-creator</strong> | Generated: December 6, 2026 | Analysis Method: Browser-based public profile inspection</p>
+
+        <div class="meta-grid">
+            <div class="meta-card">
+                <div class="meta-label">Account Created</div>
+                <div class="meta-value">October 26, 2025</div>
+            </div>
+            <div class="meta-card">
+                <div class="meta-label">Public Repositories</div>
+                <div class="meta-value">3</div>
+            </div>
+            <div class="meta-card">
+                <div class="meta-label">Followers</div>
+                <div class="meta-value">0</div>
+            </div>
+            <div class="meta-card">
+                <div class="meta-label">Following</div>
+                <div class="meta-value">0</div>
+            </div>
+            <div class="meta-card">
+                <div class="meta-label">Organizations</div>
+                <div class="meta-value">0</div>
+            </div>
+            <div class="meta-card">
+                <div class="meta-label">Stars Given</div>
+                <div class="meta-value">1</div>
+            </div>
+            <div class="meta-card">
+                <div class="meta-label">Contributions (Last Year)</div>
+                <div class="meta-value">21</div>
+            </div>
+            <div class="meta-card">
+                <div class="meta-label">Primary Language</div>
+                <div class="meta-value">TypeScript</div>
+            </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <h2>📋 Repository Overview</h2>
+        <p>All 3 repositories are <strong>public</strong> and written primarily in <strong>TypeScript</strong>. The account shows activity concentrated around late 2025 to November 2026.</p>
+
+        <div class="repo-card">
+            <div class="repo-header">
+                <a href="https://github.com/frhn9204-creator/voice-up" class="repo-name" target="_blank">voice-up</a>
+                <span class="repo-visibility">Public</span>
+            </div>
+            <p class="repo-description"><strong>Empowering Citizens Through Transparent Reporting</strong> — A public civic-issue reporting platform where anyone can report local problems (potholes, broken streetlights, open drains, uncollected garbage) with exact location, track status publicly, and push issues up the public agenda.</p>
+            <div class="repo-meta">
+                <span class="repo-meta-item">📅 <strong>Last Updated:</strong> November 30, 2026 (last week)</span>
+                <span class="repo-meta-item">🌿 <strong>Default Branch:</strong> main</span>
+                <span class="repo-meta-item">⭐ <strong>Stars:</strong> 0</span>
+                <span class="repo-meta-item">🍴 <strong>Forks:</strong> 0</span>
+                <span class="repo-meta-item">👁️ <strong>Watchers:</strong> 0</span>
+            </div>
+            <div style="margin-top: 12px;">
+                <span class="tech-badge">React 18</span>
+                <span class="tech-badge">TypeScript</span>
+                <span class="tech-badge">Vite</span>
+                <span class="tech-badge">Tailwind CSS</span>
+                <span class="tech-badge">shadcn/ui</span>
+                <span class="tech-badge">Supabase (Postgres + Auth)</span>
+                <span class="tech-badge">TanStack Query</span>
+                <span class="tech-badge">Web Speech API</span>
+            </div>
+            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #d0d7de;">
+                <strong>Key Features:</strong>
+                <ul>
+                    <li><strong>Report an issue</strong> — title, description, category, urgency, responsible organization, location (place name, pincode, GPS), optional photo</li>
+                    <li><strong>Voice agent</strong> — press-to-talk interviewer filling the whole report by conversation (Hindi, Bhojpuri via Hindi model, English)</li>
+                    <li><strong>Public status tracking</strong> — open → in progress → resolved, visible to everyone</li>
+                    <li><strong>Community signal</strong> — upvotes, comments, view counts; Trending page surfaces neighborhood priorities</li>
+                    <li><strong>Map view</strong> — every issue pinned by GPS coordinates</li>
+                    <li><strong>Organizations</strong> — issues tagged to responsible body (municipal ward, electricity board, etc.)</li>
+                    <li><strong>Accounts</strong> — sign in to report, vote, and comment</li>
+                </ul>
+                <p><strong>Live App:</strong> <a href="https://voice-up.netlify.app" target="_blank">https://voice-up.netlify.app</a></p>
+                <p><strong>Roadmap:</strong> Direct camera photo upload, Official response timeline per issue, Ward-level public dashboards, Report via WhatsApp</p>
+            </div>
+        </div>
+
+        <div class="repo-card">
+            <div class="repo-header">
+                <a href="https://github.com/frhn9204-creator/public-pulse-board" class="repo-name" target="_blank">public-pulse-board</a>
+                <span class="repo-visibility">Public</span>
+            </div>
+            <p class="repo-description"><strong>VoiceUp 🗣️ — Empowering Citizens Through Transparent Reporting</strong> — Appears to be a duplicate/alternate deployment of the same VoiceUp civic reporting platform with identical README and feature set.</p>
+            <div class="repo-meta">
+                <span class="repo-meta-item">📅 <strong>Last Updated:</strong> October 31, 2026 (2 months ago)</span>
+                <span class="repo-meta-item">🌿 <strong>Default Branch:</strong> main</span>
+                <span class="repo-meta-item">⭐ <strong>Stars:</strong> 0</span>
+                <span class="repo-meta-item">🍴 <strong>Forks:</strong> 0</span>
+                <span class="repo-meta-item">👁️ <strong>Watchers:</strong> 0</span>
+            </div>
+            <div style="margin-top: 12px;">
+                <span class="tech-badge">React 18</span>
+                <span class="tech-badge">TypeScript</span>
+                <span class="tech-badge">Vite</span>
+                <span class="tech-badge">Tailwind CSS</span>
+                <span class="tech-badge">shadcn/ui</span>
+                <span class="tech-badge">Supabase (Postgres + Auth)</span>
+                <span class="tech-badge">TanStack Query</span>
+                <span class="tech-badge">Web Speech API</span>
+            </div>
+            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #d0d7de;">
+                <p><strong>Live App:</strong> <a href="https://voice-up.netlify.app" target="_blank">https://voice-up.netlify.app</a> (same as voice-up)</p>
+                <p><strong>Note:</strong> This repository contains the exact same codebase and README as <code>voice-up</code>. It may be an older deployment or a backup. The <code>voice-up</code> repo is more recently updated (Nov 30 vs Oct 31).</p>
+            </div>
+        </div>
+
+        <div class="repo-card">
+            <div class="repo-header">
+                <a href="https://github.com/frhn9204-creator/thepainter" class="repo-name" target="_blank">thepainter</a>
+                <span class="repo-visibility">Public</span>
+            </div>
+            <p class="repo-description"><strong>Lovable Project</strong> — A project created via <a href="https://lovable.dev" target="_blank">Lovable.dev</a> (AI-powered app builder). The repo appears to be a template/demo project with standard Lovable boilerplate.</p>
+            <div class="repo-meta">
+                <span class="repo-meta-item">📅 <strong>Last Updated:</strong> January 9, 2026 (11 months ago)</span>
+                <span class="repo-meta-item">🌿 <strong>Default Branch:</strong> main</span>
+                <span class="repo-meta-item">⭐ <strong>Stars:</strong> 0</span>
+                <span class="repo-meta-item">🍴 <strong>Forks:</strong> 0</span>
+                <span class="repo-meta-item">👁️ <strong>Watchers:</strong> 0</span>
+                <span class="repo-meta-item">🤖 <strong>Last Commit By:</strong> lovable-dev[bot]</span>
+            </div>
+            <div style="margin-top: 12px;">
+                <span class="tech-badge">Vite</span>
+                <span class="tech-badge">TypeScript</span>
+                <span class="tech-badge">React</span>
+                <span class="tech-badge">shadcn-ui</span>
+                <span class="tech-badge">Tailwind CSS</span>
+            </div>
+            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #d0d7de;">
+                <p><strong>Lovable Project URL:</strong> <a href="https://lovable.dev/projects/db2df315-5b6e-4cce-9fcf-16aaa72ba932" target="_blank">https://lovable.dev/projects/db2df315-5b6e-4cce-9fcf-16aaa72ba932</a></p>
+                <p><strong>Note:</strong> This appears to be an experimental/learning project created through the Lovable AI platform, not a custom-built application.</p>
+            </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <h2>🔍 Search Results: "Annesha Mishra Journal Website"</h2>
+
+        <div class="search-result warning">
+            <h3>❌ No Public Matches Found</h3>
+            <p>Searched GitHub public repositories for the following queries:</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Search Query</th>
+                        <th>Repository Results</th>
+                        <th>User Results</th>
+                        <th>Pull Request Results</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>annesha mishra</code></td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1 (no details accessible)</td>
+                    </tr>
+                    <tr>
+                        <td><code>annesha mishra journal</code></td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                    </tr>
+                    <tr>
+                        <td><code>annesha journal</code></td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                    </tr>
+                    <tr>
+                        <td><code>user:frhn9204-creator nexus</code></td>
+                        <td>0</td>
+                        <td>N/A</td>
+                        <td>N/A</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="highlight-box">
+            <p class="note"><strong>⚠️ Important Note:</strong> The search results above only cover <strong>public</strong> repositories. If "Annesha Mishra Journal Website" or "Nexus" exists as a <strong>private repository</strong> on GitHub, it will not appear in public search results.</p>
+        </div>
+
+        <h3>Possible Explanations</h3>
+        <ol>
+            <li><strong>Private Repository:</strong> The project exists in a private repo on your account or an organization you have access to. Private repos are not searchable via public GitHub search.</li>
+            <li><strong>Different Account:</strong> The repository belongs to a different GitHub user/organization (e.g., <code>annesha-mishra</code>, <code>journal-website</code>, etc.)</li>
+            <li><strong>Different Name:</strong> The repository uses a different name/spelling (e.g., "Anisha", "Anneshaa", "journal-site", "mishra-journal", etc.)</li>
+            <li><strong>Not on GitHub:</strong> The project may be hosted on GitLab, Bitbucket, self-hosted Gitea/Gogs, or deployed directly to Netlify/Vercel/Cloudflare Pages without a GitHub repo.</li>
+            <li><strong>Deleted/Archived:</strong> The repository may have been deleted or archived.</li>
+        </ol>
+
+        <div class="section-divider"></div>
+
+        <h2>📊 Repository Comparison Matrix</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>voice-up</th>
+                    <th>public-pulse-board</th>
+                    <th>thepainter</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Last Updated</td>
+                    <td>Nov 30, 2026 (last week) ✅</td>
+                    <td>Oct 31, 2026 (2 months ago)</td>
+                    <td>Jan 9, 2026 (11 months ago)</td>
+                </tr>
+                <tr>
+                    <td>Primary Language</td>
+                    <td>TypeScript</td>
+                    <td>TypeScript</td>
+                    <td>TypeScript</td>
+                </tr>
+                <tr>
+                    <td>Framework</td>
+                    <td>React 18 + Vite</td>
+                    <td>React 18 + Vite</td>
+                    <td>React + Vite (Lovable)</td>
+                </tr>
+                <tr>
+                    <td>Styling</td>
+                    <td>Tailwind + shadcn/ui</td>
+                    <td>Tailwind + shadcn/ui</td>
+                    <td>Tailwind + shadcn/ui</td>
+                </tr>
+                <tr>
+                    <td>Backend/Database</td>
+                    <td>Supabase (Postgres + Auth)</td>
+                    <td>Supabase (Postgres + Auth)</td>
+                    <td>None (Lovable demo)</td>
+                </tr>
+                <tr>
+                    <td>Unique Tech</td>
+                    <td>Web Speech API, TanStack Query</td>
+                    <td>Web Speech API, TanStack Query</td>
+                    <td>Lovable.dev AI builder</td>
+                </tr>
+                <tr>
+                    <td>Live Deployment</td>
+                    <td><a href="https://voice-up.netlify.app" target="_blank">voice-up.netlify.app</a></td>
+                    <td><a href="https://voice-up.netlify.app" target="_blank">voice-up.netlify.app</a></td>
+                    <td><a href="https://lovable.dev/projects/db2df315-5b6e-4cce-9fcf-16aaa72ba932" target="_blank">Lovable Project</a></td>
+                </tr>
+                <tr>
+                    <td>Stars/Forks/Watchers</td>
+                    <td>0 / 0 / 0</td>
+                    <td>0 / 0 / 0</td>
+                    <td>0 / 0 / 0</td>
+                </tr>
+                <tr>
+                    <td>Description</td>
+                    <td>Civic issue reporting platform with voice agent</td>
+                    <td>Duplicate of voice-up</td>
+                    <td>Lovable AI-generated demo project</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="section-divider"></div>
+
+        <h2>📈 Activity Analysis</h2>
+        <p>Contribution graph shows <strong>21 contributions in the last year</strong>, with all activity concentrated in a single burst:</p>
+        <ul>
+            <li><strong>November 30, 2026:</strong> 7 contributions (pushes to <code>voice-up</code>)</li>
+            <li><strong>October 31, 2026:</strong> Updates to <code>public-pulse-board</code></li>
+            <li><strong>January 9, 2026:</strong> Updates to <code>thepainter</code> (by lovable-dev[bot])</li>
+            <li><strong>November 2025:</strong> Initial commits for all three repositories</li>
+        </ul>
+        <p>The account was created on <strong>October 26, 2025</strong>, and all three repositories were created around that time (early November 2025).</p>
+
+        <div class="section-divider"></div>
+
+        <h2>🎯 Recommendations</h2>
+        <ol>
+            <li><strong>Check Private Repositories:</strong> If you have access to private repos on this account or through an organization, check there for "Annesha Mishra Journal Website" or "Nexus".</li>
+            <li><strong>Search Alternative Spellings:</strong> Try searching for "Anisha Mishra", "Anneshaa", "Anisha journal", "mishra-journal", "annesha-mishra" on GitHub.</li>
+            <li><strong>Check Other Platforms:</strong> Search GitLab (<code>gitlab.com</code>), Bitbucket, or ask for the exact repository URL if it was shared with you.</li>
+            <li><strong>Verify Account Access:</strong> Ensure you're logged into the correct GitHub account that has access to the private repository.</li>
+            <li><strong>Consolidate Duplicates:</strong> Consider archiving <code>public-pulse-board</code> since it's a duplicate of <code>voice-up</code> with older code.</li>
+        </ol>
+
+        <div class="footer">
+            <p>Report generated by Covlnt (OpenClaw) via integrated browser inspection of public GitHub profile pages.</p>
+            <p>Analysis limited to publicly accessible data. Private repositories, organization-private repos, and repository contents requiring authentication were not accessible.</p>
+            <p>Generated on December 6, 2026 at 17:32 GMT+5:30</p>
+        </div>
+    </div>
+</body>
+</html>

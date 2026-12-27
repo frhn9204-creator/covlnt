@@ -1,0 +1,4 @@
+[main/sessions/main/bc03bcf1-b924-4749-8012-26cf284266a6#L5] User: What is the capital of Japan? One line.
+[main/sessions/main/bc03bcf1-b924-4749-8012-26cf284266a6#L6] Assistant: Tokyo
+[main/sessions/main/c2db99d4-e7b7-490a-88b5-cc356afad57b#L5] User: Reply with exactly OWNER-AUTO-OK and do not use any tools.
+[main/sessions/main/c2db99d4-e7b7-490a-88b5-cc356afad57b#L6] Assistant: OWNER-AUTO-OK

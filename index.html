@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AHGH [ Team ] — Event & Team Workspace</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #0f172a; }
+    .tab-btn { transition: all 0.15s ease; }
+    .card-hover { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08); }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">AHGH [ Team ]</span>
+            <span class="text-xs text-slate-500 font-medium">Covlnt × Farhan &amp; Anisha</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">Event Calendar &amp; Team Workspace</h1>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="open-new-event-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-sm">
+            + New Event
+          </button>
+          <button id="copy-home-link-btn" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 border border-slate-200">
+            Copy Home Link
+          </button>
+          <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-1.5">
+            <div>
+              <div class="text-[11px] text-slate-500 font-medium">Overall Progress</div>
+              <div id="overall-progress-text" class="text-xs font-bold text-slate-900">0 / 0 tasks done</div>
+            </div>
+            <div class="w-20 h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div id="overall-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav id="nav-tabs" class="flex items-center gap-2 overflow-x-auto pt-4 pb-1 no-scrollbar" aria-label="Workspace Sections">
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main id="app-content" class="max-w-6xl mx-auto px-4 sm:px-6 pt-6"></main>
+
+  <!-- New Event Modal -->
+  <div id="new-event-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-900">Create New Event Workspace</h2>
+        <button id="close-new-event-btn" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+      </div>
+      <form id="new-event-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Event Name</label>
+          <input type="text" name="name" required placeholder="e.g., Poetry Slam / Creators Meetup" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Event Date</label>
+            <input type="date" name="isoDate" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Event Lead</label>
+            <input type="text" name="lead" required placeholder="e.g., Farhan / Anisha ji" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Color Theme</label>
+          <select name="theme" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            <option value="amber">Amber / Orange</option>
+            <option value="rose">Rose / Pink</option>
+            <option value="purple">Purple / Violet</option>
+            <option value="emerald">Emerald / Teal</option>
+            <option value="indigo">Indigo / Blue</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Short Summary / Goal</label>
+          <textarea name="summary" rows="2" placeholder="What is this event about and what needs to happen before it?" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancel-new-event-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Create Workspace</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    const STORAGE_KEY = 'ahgh_workspace_v2';
+
+    const THEMES = {
+      amber: { badgeBg: 'bg-amber-100 text-amber-800 border-amber-200', bannerBg: 'from-amber-500 to-orange-500', dotColor: 'bg-amber-500' },
+      rose: { badgeBg: 'bg-rose-100 text-rose-800 border-rose-200', bannerBg: 'from-rose-500 to-pink-600', dotColor: 'bg-rose-500' },
+      purple: { badgeBg: 'bg-purple-100 text-purple-800 border-purple-200', bannerBg: 'from-purple-600 to-violet-600', dotColor: 'bg-purple-500' },
+      emerald: { badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-200', bannerBg: 'from-emerald-500 to-teal-600', dotColor: 'bg-emerald-500' },
+      indigo: { badgeBg: 'bg-indigo-100 text-indigo-800 border-indigo-200', bannerBg: 'from-indigo-600 to-blue-600', dotColor: 'bg-indigo-500' }
+    };
+
+    const DEFAULT_EVENTS = [
+      {
+        id: 'workshop',
+        num: '1',
+        name: 'Workshop',
+        dateLabel: 'Saturday, 19 Dec 2026',
+        isoDate: '2026-12-19',
+        lead: 'Farhan',
+        badgeBg: THEMES.amber.badgeBg,
+        bannerBg: THEMES.amber.bannerBg,
+        dotColor: THEMES.amber.dotColor,
+        summary: 'Saturday skill/topic workshop — curriculum points from WhatsApp, Google Form + Sheet registration, WhatsApp group onboarding, and pre-event ads.',
+        fields: [
+          { key: 'timing', label: 'Saturday Timing', placeholder: 'e.g., 4:00 PM – 6:00 PM', value: '' },
+          { key: 'curriculum', label: 'What We Will Teach (Paste from WhatsApp)', placeholder: 'Paste the workshop points/topics from your WhatsApp note here...', value: '', multiline: true },
+          { key: 'formLink', label: 'Google Form / Sheet Link', placeholder: 'Paste Google Form or Sheet URL once Drive space is freed...', value: '' }
+        ],
+        tasks: [
+          { id: 'w1', stage: 'Before Saturday', text: 'Add workshop curriculum / teaching points from WhatsApp', owner: 'Farhan', done: false },
+          { id: 'w2', stage: 'Before Saturday', text: 'Confirm & write exact Saturday timing', owner: 'Farhan', done: false },
+          { id: 'w3', stage: 'Marketing', text: 'Create & publish pre-event post + advertisement before Saturday', owner: 'Designers & Content', done: false },
+          { id: 'w4', stage: 'Registration', text: 'Set up Google Form for audience registration & connect to Google Sheets', owner: 'Management', done: false },
+          { id: 'w5', stage: 'Registration', text: 'Add registered attendees from Google Sheet into the WhatsApp group', owner: 'Interns / Management', done: false },
+          { id: 'w6', stage: 'Event Day', text: 'Run Saturday Workshop & track live attendance', owner: 'Farhan & Team', done: false }
+        ]
+      },
+      {
+        id: 'openmic',
+        num: '2',
+        name: 'Open Mic',
+        dateLabel: 'Sunday, 20 Dec 2026',
+        isoDate: '2026-12-20',
+        lead: 'Farhan',
+        badgeBg: THEMES.rose.badgeBg,
+        bannerBg: THEMES.rose.bannerBg,
+        dotColor: THEMES.rose.dotColor,
+        summary: 'Sunday Open Mic featuring Anisha, Partha (creator), and additional panel guests — Insta panel announcement, Google Form, and WhatsApp group.',
+        fields: [
+          { key: 'panel', label: 'Panel & Creators Attending', placeholder: 'e.g., Anisha, Partha (creator), ...', value: 'Anisha, Partha (Creator), [Add other panel guests]' },
+          { key: 'timing', label: 'Sunday Timing & Venue', placeholder: 'e.g., 5:00 PM – 7:30 PM', value: '' },
+          { key: 'formLink', label: 'Google Form Link', placeholder: 'Paste Open Mic Google Form URL...', value: '' }
+        ],
+        tasks: [
+          { id: 'o1', stage: 'Panel', text: 'Finalize full list of panel guests (Anisha, Partha + other creators)', owner: 'Farhan & Anisha', done: false },
+          { id: 'o2', stage: 'Marketing', text: 'Design & publish Instagram post announcing who is coming on the panel', owner: 'Designers & Editors', done: false },
+          { id: 'o3', stage: 'Registration', text: 'Set up Open Mic Google Form for performers & audience', owner: 'Management', done: false },
+          { id: 'o4', stage: 'Registration', text: 'Add registered people from Google Form into the WhatsApp group', owner: 'Interns', done: false },
+          { id: 'o5', stage: 'Event Day', text: 'Host Sunday Open Mic & coordinate panel stage flow', owner: 'Farhan & Team', done: false }
+        ]
+      },
+      {
+        id: 'letterwriting',
+        num: '3',
+        name: 'Letter Writing Competition',
+        dateLabel: 'Ongoing (Dec 2026)',
+        isoDate: '2026-12-16',
+        lead: 'Anisha ji',
+        badgeBg: THEMES.purple.badgeBg,
+        bannerBg: THEMES.purple.bannerBg,
+        dotColor: THEMES.purple.dotColor,
+        summary: 'Currently active competition — collect participant names from Google Form, send letters to Anisha ji for judging, and announce the winner.',
+        fields: [
+          { key: 'participants', label: 'Participants List / Count', placeholder: 'Add names or paste count from Google Form...', value: '', multiline: true },
+          { key: 'winner', label: 'Selected Winner', placeholder: 'To be filled after Anisha ji reviews entries...', value: '' }
+        ],
+        tasks: [
+          { id: 'l1', stage: 'Entries', text: 'Collect & list all participant names from the Google Form', owner: 'Content / Interns', done: false },
+          { id: 'l2', stage: 'Judging', text: 'Send all submitted letters to Anisha ji for evaluation ("kaisa kiska letter hai")', owner: 'Farhan', done: false },
+          { id: 'l3', stage: 'Results', text: 'Finalize winner with Anisha ji & publish winner announcement', owner: 'Anisha ji & Design', done: false }
+        ]
+      },
+      {
+        id: 'secretsanta',
+        num: '4',
+        name: 'Secret Santa',
+        dateLabel: 'Starts 25 Dec 2026',
+        isoDate: '2026-12-25',
+        lead: 'Anisha ji',
+        badgeBg: THEMES.emerald.badgeBg,
+        bannerBg: THEMES.emerald.bannerBg,
+        dotColor: THEMES.emerald.dotColor,
+        summary: 'Initiating on 25 December — launch post, creative marketing ideas, and execution team headcount & roles.',
+        fields: [
+          { key: 'marketingIdeas', label: 'Marketing Ideas', placeholder: 'Write campaign & reel ideas to market Secret Santa...', value: '', multiline: true },
+          { key: 'execCount', label: 'Execution Team (How many people & who)', placeholder: 'e.g., 5 people — list names & roles...', value: '' }
+        ],
+        tasks: [
+          { id: 's1', stage: 'Marketing', text: 'Brainstorm & lock Secret Santa marketing ideas', owner: 'Content Planning', done: false },
+          { id: 's2', stage: 'Marketing', text: 'Create & publish Secret Santa launch post for 25 Dec', owner: 'Designers & Editors', done: false },
+          { id: 's3', stage: 'Execution', text: 'Confirm how many people are in execution & assign roles', owner: 'Anisha ji & Management', done: false }
+        ]
+      },
+      {
+        id: 'poetmun',
+        num: '5',
+        name: 'Poet MUN',
+        dateLabel: 'Sunday, 10 Jan 2027',
+        isoDate: '2027-01-10',
+        lead: 'Farhan',
+        badgeBg: THEMES.indigo.badgeBg,
+        bannerBg: THEMES.indigo.bannerBg,
+        dotColor: THEMES.indigo.dotColor,
+        summary: 'Large-scale MUN with a twist (roleplaying as poets & writers) — committees, chairs, creators, portfolios, study guides, fees, ads, and logistics.',
+        fields: [
+          { key: 'committees', label: 'Committees & Portfolios', placeholder: 'List committees and poet/writer portfolios...', value: '', multiline: true },
+          { key: 'chairs', label: 'Chairs & Creators Joining', placeholder: 'List Executive Board chairs & creators...', value: '' },
+          { key: 'fees', label: 'Delegate Fees', placeholder: 'e.g., ₹299 / ₹499', value: '' }
+        ],
+        tasks: [
+          { id: 'p1', stage: 'Structure', text: 'Finalize committees & poet/writer portfolios', owner: 'Farhan & Content', done: false },
+          { id: 'p2', stage: 'Structure', text: 'Confirm Chairs / Executive Board & creators joining us', owner: 'Farhan & Anisha', done: false },
+          { id: 'p3', stage: 'Delegates', text: 'Write & distribute Study Guides for delegates', owner: 'Content & Chairs', done: false },
+          { id: 'p4', stage: 'Delegates', text: 'Decide delegate fees & open registration', owner: 'Management', done: false },
+          { id: 'p5', stage: 'Marketing', text: 'Run Poet MUN posts & paid ads (committee + creator reveals)', owner: 'Designers & Content', done: false },
+          { id: 'p6', stage: 'Logistics', text: 'Complete full MUN logistics (venue, placards, mics, team roles)', owner: 'Management & Interns', done: false }
+        ]
+      }
+    ];
+
+    function loadState() {
+      let base = { activeTab: 'calendar', events: JSON.parse(JSON.stringify(DEFAULT_EVENTS)) };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('ahgh_workspace_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.events)) base = parsed;
+        }
+      } catch (e) {}
+      const hash = window.location.hash || '';
+      if (hash.startsWith('#event=')) {
+        const targetId = hash.slice(7);
+        if (base.events.some(ev => ev.id === targetId)) base.activeTab = targetId;
+      } else if (hash === '#calendar') {
+        base.activeTab = 'calendar';
+      }
+      return base;
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function syncHash() {
+      const nextHash = state.activeTab === 'calendar' ? '#calendar' : `#event=${state.activeTab}`;
+      if (window.location.hash !== nextHash) {
+        try { history.replaceState(null, '', nextHash); } catch (e) { window.location.hash = nextHash; }
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(successMsg); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function updateOverallProgress() {
+      let total = 0, done = 0;
+      state.events.forEach(ev => {
+        total += ev.tasks.length;
+        done += ev.tasks.filter(t => t.done).length;
+      });
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('overall-progress-text').textContent = `${done} / ${total} tasks done (${pct}%)`;
+      document.getElementById('overall-progress-bar').style.width = `${pct}%`;
+    }
+
+    function renderNav() {
+      const nav = document.getElementById('nav-tabs');
+      const tabs = [
+        { id: 'calendar', label: '📅 Event Calendar' },
+        ...state.events.map(ev => {
+          const done = ev.tasks.filter(t => t.done).length;
+          return { id: ev.id, label: `${ev.num}. ${ev.name} (${done}/${ev.tasks.length})` };
+        })
+      ];
+      nav.innerHTML = tabs.map(t => {
+        const active = state.activeTab === t.id;
+        return `<button data-tab="${t.id}" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-sm font-semibold ${
+          active ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+        }">${escapeHtml(t.label)}</button>`;
+      }).join('');
+    }
+
+    function buildMonthGrid(year, monthIndex, monthName, startDayOffset, daysInMonth) {
+      const dayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      let cells = '';
+      for (let i = 0; i < startDayOffset; i++) {
+        cells += `<div class="min-h-[76px] bg-slate-50/70 rounded-lg border border-slate-100"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mm = String(monthIndex + 1).padStart(2, '0');
+        const dd = String(d).padStart(2, '0');
+        const iso = `${year}-${mm}-${dd}`;
+        const dayEvents = state.events.filter(ev => ev.isoDate === iso);
+        const isToday = iso === '2026-12-16';
+        cells += `
+          <div class="min-h-[76px] p-1.5 rounded-lg border ${isToday ? 'border-blue-400 bg-blue-50/40' : 'border-slate-200 bg-white'} flex flex-col">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold ${isToday ? 'text-blue-700' : 'text-slate-600'}">${d}</span>
+              ${isToday ? '<span class="text-[10px] font-semibold text-blue-600">Today</span>' : ''}
+            </div>
+            <div class="space-y-1">
+              ${dayEvents.map(ev => `
+                <button data-goto="${ev.id}" class="w-full text-left px-1.5 py-1 rounded text-[11px] font-semibold border ${ev.badgeBg} hover:opacity-85 truncate">
+                  ${escapeHtml(ev.name)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-3">${monthName}</h3>
+          <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-slate-400 mb-1.5">
+            ${dayHeaders.map(h => `<div>${h}</div>`).join('')}
+          </div>
+          <div class="grid grid-cols-7 gap-1.5">${cells}</div>
+        </div>
+      `;
+    }
+
+    function renderCalendarView() {
+      const decGrid = buildMonthGrid(2026, 11, 'December 2026', 1, 31);
+      const janGrid = buildMonthGrid(2027, 0, 'January 2027', 4, 31);
+
+      const cardsHtml = state.events.map(ev => {
+        const done = ev.tasks.filter(t => t.done).length;
+        const total = ev.tasks.length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        const nextTasks = ev.tasks.filter(t => !t.done).slice(0, 3);
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm card-hover flex flex-col">
+            <div class="bg-gradient-to-r ${ev.bannerBg} px-4 py-3 text-white">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider opacity-90">${escapeHtml(ev.dateLabel)}</span>
+                <span class="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full">Lead: ${escapeHtml(ev.lead)}</span>
+              </div>
+              <h3 class="text-lg font-bold mt-0.5">${ev.num}. ${escapeHtml(ev.name)}</h3>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <p class="text-xs text-slate-600 leading-relaxed mb-3">${escapeHtml(ev.summary)}</p>
+                <div class="text-xs font-semibold text-slate-700 mb-1.5">To Do Before Event:</div>
+                ${nextTasks.length ? `
+                  <ul class="space-y-1.5">
+                    ${nextTasks.map(t => `
+                      <li class="flex items-start gap-2 text-xs text-slate-700">
+                        <span class="mt-1 w-1.5 h-1.5 rounded-full ${ev.dotColor} shrink-0"></span>
+                        <span>${escapeHtml(t.text)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                ` : `<div class="text-xs font-semibold text-emerald-600">All tasks completed!</div>`}
+              </div>
+              <div class="pt-3 border-t border-slate-100">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span class="font-medium text-slate-500">${done} of ${total} tasks done</span>
+                  <span class="font-bold text-slate-800">${pct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-3">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width: ${pct}%"></div>
+                </div>
+                <button data-goto="${ev.id}" class="w-full py-2 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
+                  Open ${escapeHtml(ev.name)} Workspace →
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-6">
+          <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="text-sm text-blue-900">
+              <span class="font-bold">How to use:</span> Click any event to open its workspace, tap <strong>+ New Event</strong> to add future events, or host this HTML file (e.g., Netlify Drop / GitHub Pages) to share direct <code>#event=...</code> links with your team.
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            ${decGrid}
+            ${janGrid}
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 mb-3">All ${state.events.length} Event Workspaces &amp; Pre-Event Checklists</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${cardsHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEventView(ev) {
+      const done = ev.tasks.filter(t => t.done).length;
+      const total = ev.tasks.length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      const fieldsHtml = ev.fields.map(f => `
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">${escapeHtml(f.label)}</label>
+          ${f.multiline ? `
+            <textarea data-field-ev="${ev.id}" data-field-key="${f.key}" rows="3" placeholder="${escapeAttr(f.placeholder)}"
+              class="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900">${escapeHtml(f.value)}</textarea>
+          ` : `
+            <input type="text" data-field-ev="${ev.id}" data-field-key="${f.key}" value="${escapeAttr(f.value)}" placeholder="${escapeAttr(f.placeholder)}"
+              class="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          `}
+        </div>
+      `).join('');
+
+      const tasksHtml = ev.tasks.map(t => `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border ${t.done ? 'bg-emerald-50/50 border-emerald-200' : 'bg-white border-slate-200'}">
+          <label class="flex items-start gap-3 cursor-pointer flex-1">
+            <input type="checkbox" data-toggle-ev="${ev.id}" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''}
+              class="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+            <div>
+              <span class="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-slate-100 text-slate-600 mr-1.5">${escapeHtml(t.stage)}</span>
+              <span class="text-sm font-medium ${t.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(t.text)}</span>
+            </div>
+          </label>
+          <div class="flex items-center gap-2 pl-7 sm:pl-0">
+            <input type="text" data-owner-ev="${ev.id}" data-owner-task="${t.id}" value="${escapeAttr(t.owner)}" placeholder="Assign person..."
+              class="w-36 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900" />
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-gradient-to-r ${ev.bannerBg} rounded-2xl p-5 sm:p-6 text-white shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <button data-goto="calendar" class="text-xs font-semibold bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg mb-2 inline-block">← Back to Calendar</button>
+                <h2 class="text-2xl font-extrabold">${ev.num}. ${escapeHtml(ev.name)}</h2>
+                <p class="text-sm opacity-95 mt-0.5">${escapeHtml(ev.dateLabel)} · Lead: <span class="font-bold">${escapeHtml(ev.lead)}</span></p>
+              </div>
+              <div class="flex flex-col sm:items-end gap-2">
+                <div class="text-sm font-bold">${done} / ${total} tasks done (${pct}%)</div>
+                <div class="flex flex-wrap gap-2">
+                  <button data-share-link="${ev.id}" class="px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold border border-white/30">
+                    Copy Event Link
+                  </button>
+                  <button data-copy="${ev.id}" class="px-3.5 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold shadow-sm hover:bg-slate-100">
+                    Copy Checklist for WhatsApp
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- Left: Key Details to Fill -->
+            <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-3.5 h-fit">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-amber-900">Key Details &amp; Notes</h3>
+                <span class="text-[11px] font-semibold text-amber-700">Auto-saved</span>
+              </div>
+              ${fieldsHtml}
+            </div>
+
+            <!-- Right: Actionable Checklist -->
+            <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Step-by-Step Tasks &amp; Owners</h3>
+                <span class="text-xs text-slate-500">Edit owner names directly</span>
+              </div>
+              <div class="space-y-2.5">${tasksHtml}</div>
+
+              <!-- Add Task -->
+              <form data-add-form="${ev.id}" class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+                <input type="text" name="stage" placeholder="Stage (e.g. Logistics)" class="sm:w-32 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                <input type="text" name="text" required placeholder="Add a new task for ${escapeAttr(ev.name)}..." class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                <input type="text" name="owner" placeholder="Person" class="sm:w-32 rounded-xl border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">+ Add Task</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, '&quot;');
+    }
+
+    function copyEventSummary(evId) {
+      const ev = state.events.find(e => e.id === evId);
+      if (!ev) return;
+      const lines = [
+        `*${ev.name}* (${ev.dateLabel}) — Lead: ${ev.lead}`,
+        ''
+      ];
+      ev.fields.forEach(f => {
+        if (f.value && f.value.trim()) lines.push(`• ${f.label}: ${f.value.trim()}`);
+      });
+      lines.push('', '*Tasks:*');
+      ev.tasks.forEach(t => {
+        lines.push(`${t.done ? '✅' : '⬜'} [${t.stage}] ${t.text} (${t.owner || 'Unassigned'})`);
+      });
+      copyText(lines.join('\n'), 'Copied checklist for WhatsApp!');
+    }
+
+    function copyShareLink(evId) {
+      const base = window.location.href.split('#')[0];
+      const url = evId === 'calendar' ? `${base}#calendar` : `${base}#event=${evId}`;
+      copyText(url, evId === 'calendar' ? 'Copied Home link!' : 'Copied Event link!');
+    }
+
+    function openNewEventModal() {
+      const modal = document.getElementById('new-event-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeNewEventModal() {
+      const modal = document.getElementById('new-event-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function render() {
+      syncHash();
+      updateOverallProgress();
+      renderNav();
+      const main = document.getElementById('app-content');
+      if (state.activeTab === 'calendar') {
+        main.innerHTML = renderCalendarView();
+      } else {
+        const ev = state.events.find(e => e.id === state.activeTab) || state.events[0];
+        main.innerHTML = renderEventView(ev);
+      }
+    }
+
+    document.getElementById('open-new-event-btn').addEventListener('click', openNewEventModal);
+    document.getElementById('close-new-event-btn').addEventListener('click', closeNewEventModal);
+    document.getElementById('cancel-new-event-btn').addEventListener('click', closeNewEventModal);
+    document.getElementById('copy-home-link-btn').addEventListener('click', () => copyShareLink('calendar'));
+
+    document.getElementById('new-event-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const name = form.querySelector('[name="name"]').value.trim();
+      const isoDate = form.querySelector('[name="isoDate"]').value;
+      const lead = form.querySelector('[name="lead"]').value.trim();
+      const themeKey = form.querySelector('[name="theme"]').value || 'indigo';
+      const summary = form.querySelector('[name="summary"]').value.trim() || 'New event workspace — add details, Google Form, marketing, and execution tasks.';
+      if (!name || !isoDate || !lead) return;
+
+      const theme = THEMES[themeKey] || THEMES.indigo;
+      const id = 'ev_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '') + '_' + Date.now().toString().slice(-4);
+      const num = String(state.events.length + 1);
+      const d = new Date(isoDate + 'T00:00:00');
+      const dateLabel = isNaN(d.getTime()) ? isoDate : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+      state.events.push({
+        id,
+        num,
+        name,
+        dateLabel,
+        isoDate,
+        lead,
+        badgeBg: theme.badgeBg,
+        bannerBg: theme.bannerBg,
+        dotColor: theme.dotColor,
+        summary,
+        fields: [
+          { key: 'timing', label: 'Timing & Venue', placeholder: 'Add timing and venue...', value: '' },
+          { key: 'notes', label: 'Key Notes / Points', placeholder: 'Paste details or plan here...', value: '', multiline: true },
+          { key: 'formLink', label: 'Google Form / Sheet Link', placeholder: 'Paste Google Form or Sheet URL...', value: '' }
+        ],
+        tasks: [
+          { id: id + '_1', stage: 'Planning', text: 'Finalize event plan & team roles', owner: lead, done: false },
+          { id: id + '_2', stage: 'Marketing', text: 'Create & publish promo post / ads', owner: 'Designers & Content', done: false },
+          { id: id + '_3', stage: 'Registration', text: 'Set up Google Form & add attendees to WhatsApp group', owner: 'Management & Interns', done: false },
+          { id: id + '_4', stage: 'Execution', text: 'Run event & wrap-up', owner: lead, done: false }
+        ]
+      });
+
+      state.activeTab = id;
+      saveState();
+      form.reset();
+      closeNewEventModal();
+      render();
+      showToast(`Created workspace for ${name}!`);
+    });
+
+    window.addEventListener('hashchange', () => {
+      const hash = window.location.hash || '';
+      if (hash.startsWith('#event=')) {
+        const targetId = hash.slice(7);
+        if (state.events.some(ev => ev.id === targetId)) {
+          state.activeTab = targetId;
+          render();
+        }
+      } else if (hash === '#calendar') {
+        state.activeTab = 'calendar';
+        render();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('[data-tab]');
+      if (tabBtn) {
+        state.activeTab = tabBtn.getAttribute('data-tab');
+        saveState();
+        render();
+        return;
+      }
+      const gotoBtn = e.target.closest('[data-goto]');
+      if (gotoBtn) {
+        state.activeTab = gotoBtn.getAttribute('data-goto');
+        saveState();
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const copyBtn = e.target.closest('[data-copy]');
+      if (copyBtn) {
+        copyEventSummary(copyBtn.getAttribute('data-copy'));
+        return;
+      }
+      const shareBtn = e.target.closest('[data-share-link]');
+      if (shareBtn) {
+        copyShareLink(shareBtn.getAttribute('data-share-link'));
+      }
+    });
+
+    document.addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-toggle-task]');
+      if (cb) {
+        const ev = state.events.find(x => x.id === cb.getAttribute('data-toggle-ev'));
+        const task = ev && ev.tasks.find(t => t.id === cb.getAttribute('data-toggle-task'));
+        if (task) {
+          task.done = cb.checked;
+          saveState();
+          render();
+        }
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      const fieldEl = e.target.closest('[data-field-key]');
+      if (fieldEl) {
+        const ev = state.events.find(x => x.id === fieldEl.getAttribute('data-field-ev'));
+        const field = ev && ev.fields.find(f => f.key === fieldEl.getAttribute('data-field-key'));
+        if (field) {
+          field.value = fieldEl.value;
+          saveState();
+        }
+        return;
+      }
+      const ownerEl = e.target.closest('[data-owner-task]');
+      if (ownerEl) {
+        const ev = state.events.find(x => x.id === ownerEl.getAttribute('data-owner-ev'));
+        const task = ev && ev.tasks.find(t => t.id === ownerEl.getAttribute('data-owner-task'));
+        if (task) {
+          task.owner = ownerEl.value;
+          saveState();
+        }
+      }
+    });
+
+    document.addEventListener('submit', (e) => {
+      const form = e.target.closest('[data-add-form]');
+      if (form) {
+        e.preventDefault();
+        const ev = state.events.find(x => x.id === form.getAttribute('data-add-form'));
+        if (!ev) return;
+        const stage = form.querySelector('[name="stage"]').value.trim() || 'General';
+        const text = form.querySelector('[name="text"]').value.trim();
+        const owner = form.querySelector('[name="owner"]').value.trim() || 'Team';
+        if (!text) return;
+        ev.tasks.push({ id: 't_' + Date.now(), stage, text, owner, done: false });
+        saveState();
+        render();
+        showToast('Task added!');
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>

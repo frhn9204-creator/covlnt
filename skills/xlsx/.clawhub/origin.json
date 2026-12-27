@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "registry": "https://clawhub.ai",
+  "slug": "xlsx",
+  "requestedReference": "skills-sh:anthropics/skills/xlsx",
+  "trustState": "not-scanned-by-clawhub",
+  "installedAt": 1797336174423,
+  "sourceUrl": "https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/xlsx",
+  "artifact": {
+    "kind": "archive",
+    "sha256": "e6099e75a5034926886c4cdf8303da2c91804474ad48d6ae836ea64249d11183",
+    "integrity": "sha256-5gmedaUDSSaIbEzfgwPaLJGARHStSNaug26mQknREYM="
+  },
+  "skillFile": {
+    "path": "SKILL.md",
+    "sha256": "f32b1c2b5d5d31e02964df110d6489613d9345f86830c118cfe24159d8448ce6"
+  },
+  "fileTreeSha256": "sha256:300dfa6e2db3e452613f839034f5c30b2c11acbfc43d431a65520ebb320f3fea",
+  "installedVersion": "6e83444ffacecd38b93d1be8381967de84a427f6"
+}

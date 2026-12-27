@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "registry": "https://clawhub.ai",
+  "slug": "pdf",
+  "requestedReference": "skills-sh:anthropics/skills/pdf",
+  "trustState": "not-scanned-by-clawhub",
+  "installedAt": 1797335951539,
+  "sourceUrl": "https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/pdf",
+  "artifact": {
+    "kind": "archive",
+    "sha256": "e6099e75a5034926886c4cdf8303da2c91804474ad48d6ae836ea64249d11183",
+    "integrity": "sha256-5gmedaUDSSaIbEzfgwPaLJGARHStSNaug26mQknREYM="
+  },
+  "skillFile": {
+    "path": "SKILL.md",
+    "sha256": "d1c7caf5f35eb7d37877dd7fc33a095037be2b34fb5d2f7f4d43bde3165bb4ee"
+  },
+  "fileTreeSha256": "sha256:5b2f6ce99d2ccb58bf2907d2ae635a0be14d808758fa214f4aaf5e29591fee90",
+  "installedVersion": "6e83444ffacecd38b93d1be8381967de84a427f6"
+}

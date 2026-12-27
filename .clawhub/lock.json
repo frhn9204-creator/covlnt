@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "skills": {
+    "pdf": {
+      "version": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "registry": "https://clawhub.ai",
+      "installedAt": 1797335951539,
+      "requestedReference": "skills-sh:anthropics/skills/pdf",
+      "trustState": "not-scanned-by-clawhub",
+      "sourceUrl": "https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/pdf",
+      "artifact": {
+        "kind": "archive",
+        "sha256": "e6099e75a5034926886c4cdf8303da2c91804474ad48d6ae836ea64249d11183",
+        "integrity": "sha256-5gmedaUDSSaIbEzfgwPaLJGARHStSNaug26mQknREYM="
+      },
+      "skillFile": {
+        "path": "SKILL.md",
+        "sha256": "d1c7caf5f35eb7d37877dd7fc33a095037be2b34fb5d2f7f4d43bde3165bb4ee"
+      },
+      "fileTreeSha256": "sha256:5b2f6ce99d2ccb58bf2907d2ae635a0be14d808758fa214f4aaf5e29591fee90",
+      "verification": {
+        "schema": "clawhub.skill.verify.v1",
+        "ok": false,
+        "decision": "fail",
+        "reasons": [
+          "Not scanned by ClawHub"
+        ],
+        "card": {
+          "available": false,
+          "path": "skill-card.md",
+          "url": null,
+          "sha256": null,
+          "size": null,
+          "contentType": null
+        },
+        "artifact": {
+          "sourceFingerprint": "509b9551aaad510610bfa92ca284c53d36b1745036ea4a5c883866a6aebeec94",
+          "bundleFingerprints": [
+            "509b9551aaad510610bfa92ca284c53d36b1745036ea4a5c883866a6aebeec94"
+          ],
+          "files": []
+        },
+        "provenance": {
+          "source": "skills.sh",
+          "reference": "skills-sh:anthropics/skills/pdf"
+        },
+        "security": {
+          "status": "unscanned",
+          "passed": false,
+          "rawStatus": "unscanned",
+          "verdict": "unscanned",
+          "source": "skills.sh",
+          "checkedAt": 1796296379296,
+          "clawhubScan": "unscanned",
+          "label": "Not scanned by ClawHub"
+        },
+        "signature": {
+          "status": "unsigned"
+        }
+      }
+    },
+    "docx": {
+      "version": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "registry": "https://clawhub.ai",
+      "installedAt": 1797336035296,
+      "requestedReference": "skills-sh:anthropics/skills/docx",
+      "trustState": "not-scanned-by-clawhub",
+      "sourceUrl": "https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/docx",
+      "artifact": {
+        "kind": "archive",
+        "sha256": "e6099e75a5034926886c4cdf8303da2c91804474ad48d6ae836ea64249d11183",
+        "integrity": "sha256-5gmedaUDSSaIbEzfgwPaLJGARHStSNaug26mQknREYM="
+      },
+      "skillFile": {
+        "path": "SKILL.md",
+        "sha256": "895d5aa6c4cd98e4aed4c995d846f056f3549086e79bcd6617afea6014f82288"
+      },
+      "fileTreeSha256": "sha256:9ce10eff30a9dce64a1fbb6046b391de0b2514bc329360918cd77b1c32621580",
+      "verification": {
+        "schema": "clawhub.skill.verify.v1",
+        "ok": false,
+        "decision": "fail",
+        "reasons": [
+          "Not scanned by ClawHub"
+        ],
+        "card": {
+          "available": false,
+          "path": "skill-card.md",
+          "url": null,
+          "sha256": null,
+          "size": null,
+          "contentType": null
+        },
+        "artifact": {
+          "sourceFingerprint": "2a18991cccf824bc355dcbb3811ab71033736b6497458ea3ad20ec4aadf87d1b",
+          "bundleFingerprints": [
+            "2a18991cccf824bc355dcbb3811ab71033736b6497458ea3ad20ec4aadf87d1b"
+          ],
+          "files": []
+        },
+        "provenance": {
+          "source": "skills.sh",
+          "reference": "skills-sh:anthropics/skills/docx"
+        },
+        "security": {
+          "status": "unscanned",
+          "passed": false,
+          "rawStatus": "unscanned",
+          "verdict": "unscanned",
+          "source": "skills.sh",
+          "checkedAt": 1796296379296,
+          "clawhubScan": "unscanned",
+          "label": "Not scanned by ClawHub"
+        },
+        "signature": {
+          "status": "unsigned"
+        }
+      }
+    },
+    "xlsx": {
+      "version": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "registry": "https://clawhub.ai",
+      "installedAt": 1797336174423,
+      "requestedReference": "skills-sh:anthropics/skills/xlsx",
+      "trustState": "not-scanned-by-clawhub",
+      "sourceUrl": "https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/xlsx",
+      "artifact": {
+        "kind": "archive",
+        "sha256": "e6099e75a5034926886c4cdf8303da2c91804474ad48d6ae836ea64249d11183",
+        "integrity": "sha256-5gmedaUDSSaIbEzfgwPaLJGARHStSNaug26mQknREYM="
+      },
+      "skillFile": {
+        "path": "SKILL.md",
+        "sha256": "f32b1c2b5d5d31e02964df110d6489613d9345f86830c118cfe24159d8448ce6"
+      },
+      "fileTreeSha256": "sha256:300dfa6e2db3e452613f839034f5c30b2c11acbfc43d431a65520ebb320f3fea",
+      "verification": {
+        "schema": "clawhub.skill.verify.v1",
+        "ok": false,
+        "decision": "fail",
+        "reasons": [
+          "Not scanned by ClawHub"
+        ],
+        "card": {
+          "available": false,
+          "path": "skill-card.md",
+          "url": null,
+          "sha256": null,
+          "size": null,
+          "contentType": null
+        },
+        "artifact": {
+          "sourceFingerprint": "be78772a8883c3efcfd95ea6c5861edc389602c3c2cda5bba9a14f6b3cee5808",
+          "bundleFingerprints": [
+            "be78772a8883c3efcfd95ea6c5861edc389602c3c2cda5bba9a14f6b3cee5808"
+          ],
+          "files": []
+        },
+        "provenance": {
+          "source": "skills.sh",
+          "reference": "skills-sh:anthropics/skills/xlsx"
+        },
+        "security": {
+          "status": "unscanned",
+          "passed": false,
+          "rawStatus": "unscanned",
+          "verdict": "unscanned",
+          "source": "skills.sh",
+          "checkedAt": 1796296379296,
+          "clawhubScan": "unscanned",
+          "label": "Not scanned by ClawHub"
+        },
+        "signature": {
+          "status": "unsigned"
+        }
+      }
+    },
+    "pptx": {
+      "version": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "registry": "https://clawhub.ai",
+      "installedAt": 1797336254467,
+      "requestedReference": "skills-sh:anthropics/skills/pptx",
+      "trustState": "not-scanned-by-clawhub",
+      "sourceUrl": "https://github.com/anthropics/skills/tree/6e83444ffacecd38b93d1be8381967de84a427f6/skills/pptx",
+      "artifact": {
+        "kind": "archive",
+        "sha256": "e6099e75a5034926886c4cdf8303da2c91804474ad48d6ae836ea64249d11183",
+        "integrity": "sha256-5gmedaUDSSaIbEzfgwPaLJGARHStSNaug26mQknREYM="
+      },
+      "skillFile": {
+        "path": "SKILL.md",
+        "sha256": "598c981d93f2173b251f86a4bc94e9fb4e4f5ddaa314ba2dd4eca24b7a07808e"
+      },
+      "fileTreeSha256": "sha256:6228763c5dd5798887c43ea36644108d9dc94b3c8cf66446e1d8de18898dfb48",
+      "verification": {
+        "schema": "clawhub.skill.verify.v1",
+        "ok": false,
+        "decision": "fail",
+        "reasons": [
+          "Not scanned by ClawHub"
+        ],
+        "card": {
+          "available": false,
+          "path": "skill-card.md",
+          "url": null,
+          "sha256": null,
+          "size": null,
+          "contentType": null
+        },
+        "artifact": {
+          "sourceFingerprint": "979612aa61e62197c28b000ee23f581e8599c76f5190c7194d73214315abd679",
+          "bundleFingerprints": [
+            "979612aa61e62197c28b000ee23f581e8599c76f5190c7194d73214315abd679"
+          ],
+          "files": []
+        },
+        "provenance": {
+          "source": "skills.sh",
+          "reference": "skills-sh:anthropics/skills/pptx"
+        },
+        "security": {
+          "status": "unscanned",
+          "passed": false,
+          "rawStatus": "unscanned",
+          "verdict": "unscanned",
+          "source": "skills.sh",
+          "checkedAt": 1796296379296,
+          "clawhubScan": "unscanned",
+          "label": "Not scanned by ClawHub"
+        },
+        "signature": {
+          "status": "unsigned"
+        }
+      }
+    }
+  }
+}

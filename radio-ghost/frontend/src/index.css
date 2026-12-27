@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Cormorant Garamond', serif;
+  }
+  
+  .font-mono {
+    font-family: 'IBM Plex Mono', monospace;
+  }
+}
+
+@layer components {
+  .radio-surface {
+    @apply bg-radio-800/50 border border-radio-700/30 rounded-xl shadow-2xl;
+  }
+  
+  .radio-button {
+    @apply rounded-full border-2 transition-all duration-200;
+  }
+  
+  .radio-button-active {
+    @apply bg-radio-600/20 border-radio-500/50;
+  }
+  
+  .radio-button-inactive {
+    @apply bg-radio-900/30 border-radio-700/30;
+  }
+  
+  .radio-knob {
+    @apply w-48 h-48 rounded-full bg-gradient-to-b from-radio-900/20 to-radio-800/40 border-4 border-radio-700/30 relative;
+  }
+  
+  .radio-display {
+    @apply bg-radio-900/30 rounded-lg px-4 py-2 border border-radio-600/30 text-radio-400 font-mono;
+  }
+  
+  .station-preset {
+    @apply w-full text-left p-3 rounded-lg transition-colors;
+  }
+  
+  .station-preset-active {
+    @apply bg-radio-700/30 border border-radio-500/30;
+  }
+  
+  .station-preset-inactive {
+    @apply hover:bg-radio-800/20;
+  }
+  
+  .transcript-segment {
+    @apply p-3 rounded-lg cursor-pointer transition-colors;
+  }
+  
+  .transcript-segment-active {
+    @apply bg-radio-700/30 border border-radio-500/30;
+  }
+  
+  .transcript-segment-inactive {
+    @apply hover:bg-radio-800/20;
+  }
+  
+  .modal-overlay {
+    @apply fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4;
+  }
+  
+  .modal-content {
+    @apply bg-radio-900/90 backdrop-blur-sm rounded-xl p-6 w-full max-w-lg border border-radio-700/30;
+  }
+}
+
+@layer utilities {
+  .text-radio-cream {
+    @apply text-amber-50;
+  }
+  
+  .text-radio-amber {
+    @apply text-amber-300;
+  }
+  
+  .text-radio-amber-dim {
+    @apply text-amber-400/70;
+  }
+  
+  .text-radio-amber-bright {
+    @apply text-amber-400;
+  }
+  
+  .bg-radio-dark {
+    @apply bg-radio-950;
+  }
+  
+  .animate-glow {
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+  
+  @keyframes glow {
+    from { opacity: 0.7; }
+    to { opacity: 1; }
+  }
+}

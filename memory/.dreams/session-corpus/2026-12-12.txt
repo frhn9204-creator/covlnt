@@ -1,0 +1,3 @@
+[main/sessions/main/188436b5-2e2b-4170-a43c-b51a0eeae065#L6] User: Use web_search to find the official OpenClaw documentation URL for the web search tool, then reply with only that URL.
+[main/sessions/main/188436b5-2e2b-4170-a43c-b51a0eeae065#L16] Assistant: The search failed, but it returned a candidate docs URL: https://docs.openclaw.ai/tools/web. Let me verify it exists.
+[main/sessions/main/188436b5-2e2b-4170-a43c-b51a0eeae065#L23] Assistant: https://docs.openclaw.ai/tools/web

@@ -1,0 +1,15 @@
+[main/sessions/main/463ce007-c84f-49c1-a4eb-e66542ef6705#L5] User: Reply with exactly: REFCLEAN2
+[main/sessions/main/463ce007-c84f-49c1-a4eb-e66542ef6705#L6] Assistant: REFCLEAN2
+[main/sessions/main/49c22563-b851-4fc1-a356-de7635b888a8#L5] User: Reply with exactly: PASSWORDREF1
+[main/sessions/main/49c22563-b851-4fc1-a356-de7635b888a8#L6] Assistant: PASSWORDREF1
+[main/sessions/main/4da85172-62f6-4258-b919-906ee585f828#L1026] User: Reply with exactly: PONG2
+[main/sessions/main/502e95e8-22a0-41e1-ab17-1ee0d3a81afe#L5] User: Reply with exactly PONG and nothing else.
+[main/sessions/main/502e95e8-22a0-41e1-ab17-1ee0d3a81afe#L6] Assistant: PONG
+[main/sessions/main/c9ce2faa-ddf6-46cf-8d0b-f803c0098569#L5] User: Reply with exactly PONG and nothing else.
+[main/sessions/main/c9ce2faa-ddf6-46cf-8d0b-f803c0098569#L6] Assistant: PONG
+[main/sessions/main/ef922612-3c45-4f77-a5a3-e29e6f91ed0a#L5] User: Reply with exactly: PONG5
+[main/sessions/main/ef922612-3c45-4f77-a5a3-e29e6f91ed0a#L6] Assistant: PONG5PONG5
+[main/sessions/main/f276f09e-2d44-4a77-a49c-126cbf80a6a5#L5] User: Reply with exactly: PASSFILE2
+[main/sessions/main/f276f09e-2d44-4a77-a49c-126cbf80a6a5#L6] Assistant: PASSFILE2
+[main/sessions/main/fa716de7-dfc5-42c7-9da3-f29fdefd4cae#L5] User: Reply with exactly: AUTOREF1
+[main/sessions/main/fa716de7-dfc5-42c7-9da3-f29fdefd4cae#L6] Assistant: AUTOREF1

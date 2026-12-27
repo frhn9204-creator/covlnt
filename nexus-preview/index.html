@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXUS - Preview Mode (Live OpenClaw Integration)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f0f12;
+      --bg-card: #18181c;
+      --bg-card-hover: #222228;
+      --bg-sidebar: #121215;
+      --border-color: #27272a;
+      --accent-purple: #8b5cf6;
+      --accent-purple-hover: #7c3aed;
+      --accent-glow: rgba(139, 92, 246, 0.2);
+      --text-main: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --text-dim: #71717a;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --sidebar-width: 240px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top Banner */
+    .preview-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 36px;
+      background: linear-gradient(90deg, #4c1d95, #7c3aed);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 1000;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+    .preview-banner .status-badge {
+      background: rgba(16, 185, 129, 0.3);
+      border: 1px solid var(--success);
+      color: #34d399;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Main Container */
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: calc(100vh - 36px);
+      margin-top: 36px;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      margin-bottom: 24px;
+    }
+    .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #a78bfa, #7c3aed);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+    }
+    .logo-text {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .nav-group { margin-bottom: 20px; }
+    .nav-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      padding: 0 12px 8px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      margin-bottom: 2px;
+    }
+    .nav-item:hover {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+    }
+    .nav-item.active {
+      background-color: var(--bg-card);
+      color: var(--accent-purple);
+      border-left: 3px solid var(--accent-purple);
+    }
+    .nav-item .badge {
+      margin-left: auto;
+      background: var(--success);
+      color: #000;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+    }
+
+    /* Content Area */
+    .content-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      background-color: var(--bg-dark);
+    }
+
+    .header {
+      height: 64px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+    }
+    .header-title { font-size: 20px; font-weight: 600; }
+
+    .view-panel {
+      display: none;
+      padding: 28px;
+      flex: 1;
+    }
+    .view-panel.active { display: flex; flex-direction: column; gap: 24px; }
+
+    /* Agent Tab View */
+    .agent-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+      height: 100%;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .agent-status-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-left: 4px solid var(--success);
+    }
+    .status-info { display: flex; align-items: center; gap: 12px; }
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .agent-chat-box {
+      display: flex;
+      flex-direction: column;
+      height: 520px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .chat-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .message {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 85%;
+    }
+    .message.user {
+      align-self: flex-end;
+      background: var(--accent-purple);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px 12px 2px 12px;
+      font-size: 14px;
+    }
+    .message.assistant {
+      align-self: flex-start;
+      background: #23232a;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 14px 18px;
+      border-radius: 12px 12px 12px 2px;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .message-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 12px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+    .typing-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--accent-purple);
+      border-radius: 50%;
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+
+    .chat-input-area {
+      padding: 16px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      gap: 12px;
+      background: var(--bg-sidebar);
+    }
+    .chat-input {
+      flex: 1;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-input:focus {
+      border-color: var(--accent-purple);
+    }
+    .btn {
+      background: var(--accent-purple);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--accent-purple-hover); }
+    .btn-secondary {
+      background: #27272a;
+      color: var(--text-main);
+    }
+    .btn-secondary:hover { background: #3f3f46; }
+
+    /* Action Trigger Buttons */
+    .quick-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #22222a;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .action-btn:hover {
+      border-color: var(--accent-purple);
+      background: #2a2a35;
+    }
+
+    /* Digest Widget */
+    .digest-box {
+      background: linear-gradient(180deg, #1e1b2e 0%, #18181c 100%);
+      border: 1px solid #3b2d54;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .digest-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #c4b5fd;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .digest-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .digest-item {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      padding-left: 14px;
+      position: relative;
+    }
+    .digest-item::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent-purple);
+      font-weight: bold;
+    }
+
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: #27272a;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Banner -->
+  <div class="preview-banner">
+    <div>
+      <strong>⚡ NEXUS PREVIEW MODE</strong> — Connected Live to Real OpenClaw Agent! Original desktop app untouched.
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <span class="status-badge">🟢 Live AI Connected</span>
+      <button class="btn" style="padding: 4px 12px; font-size: 12px;" onclick="alert('When you decide to adopt, I will generate the Rust/Tauri code for your app!')">Adopt Changes</button>
+    </div>
+  </div>
+
+  <div class="app-container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="logo">
+        <div class="logo-icon">N</div>
+        <div class="logo-text">NEXUS</div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Workspace</div>
+        <div class="nav-item" onclick="switchTab('dashboard')">📊 Dashboard</div>
+        <div class="nav-item active" onclick="switchTab('agent')">
+          🤖 Agent Tab <span class="badge">LIVE</span>
+        </div>
+        <div class="nav-item" onclick="switchTab('chats')">💬 AI Chats</div>
+        <div class="nav-item" onclick="switchTab('tasks')">✅ Tasks</div>
+        <div class="nav-item" onclick="switchTab('news')">📰 News Brief</div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">Integrations</div>
+        <div class="nav-item" onclick="switchTab('email')">✉️ Email & Calendar</div>
+      </div>
+
+      <div style="margin-top: auto;">
+        <div class="nav-item" onclick="switchTab('settings')">⚙️ Settings</div>
+      </div>
+    </div>
+
+    <!-- Content Area -->
+    <div class="content-area">
+      <div class="header">
+        <div class="header-title" id="tab-header-title">Agent Overseer Tab</div>
+        <div style="display: flex; gap: 10px;">
+          <span class="pill">Model: Gemini 3.6 Flash · Gateway: 127.0.0.1:18789</span>
+        </div>
+      </div>
+
+      <!-- Agent View -->
+      <div class="view-panel active" id="view-agent">
+        <!-- Status Card -->
+        <div class="card agent-status-card">
+          <div class="status-info">
+            <div class="status-dot"></div>
+            <div>
+              <strong style="font-size: 15px;">Real OpenClaw Overseer Agent Connected</strong>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                Talking directly to me (OpenClaw) in real-time · Reading <code>nexus.db</code> live
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-secondary" onclick="triggerAction('instant-scan')">⚡ Trigger Instant Scan</button>
+        </div>
+
+        <div class="agent-grid">
+          <!-- Left: Agent Chat / Console -->
+          <div class="agent-chat-box">
+            <div class="chat-messages" id="chat-messages">
+              <div class="message assistant">
+                <div class="message-meta">OpenClaw Overseer Agent (Live)</div>
+                Hey! I am now connected live to this preview window. Any message you type here comes directly to me (OpenClaw), and I'll answer you in real-time just like in your main chat.<br><br>
+                Try asking me anything about your projects, your <code>nexus.db</code>, or how we should structure NEXUS!
+              </div>
+            </div>
+            <div class="chat-input-area">
+              <input type="text" class="chat-input" id="chat-input" placeholder="Type a message to talk to OpenClaw live..." onkeypress="if(event.key === 'Enter') sendMessage()">
+              <button class="btn" id="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+          </div>
+
+          <!-- Right: Proactive Digest & Triggers -->
+          <div style="display: flex; flex-direction: column; gap: 20px;">
+            
+            <!-- Daily Overview Box -->
+            <div class="digest-box">
+              <div class="digest-title">
+                <span>📋</span> Live Workspace Monitor (`nexus.db`)
+              </div>
+              <ul class="digest-list" id="digest-items">
+                <li class="digest-item">315 news articles indexed in database</li>
+                <li class="digest-item">Top news story: Google AI Mode pricing (Hotness: 1.25)</li>
+                <li class="digest-item">7 proactive agent jobs defined in schema</li>
+                <li class="digest-item">0 overdue tasks currently pending</li>
+              </ul>
+            </div>
+
+            <!-- Quick Trigger Actions -->
+            <div class="card">
+              <div style="font-size: 14px; font-weight: 600; margin-bottom: 12px;">Live Overseer Commands</div>
+              <div class="quick-actions">
+                <div class="action-btn" onclick="triggerAction('daily-digest')">
+                  <span>📰 Generate Daily Digest</span>
+                  <span style="color: var(--text-dim); font-size: 11px;">Live AI</span>
+                </div>
+                <div class="action-btn" onclick="triggerAction('check-overdue')">
+                  <span>⏰ Check Overdue Tasks</span>
+                  <span style="color: var(--text-dim); font-size: 11px;">Live AI</span>
+                </div>
+                <div class="action-btn" onclick="triggerAction('link-proposer')">
+                  <span>🔗 Propose Related Links</span>
+                  <span style="color: var(--text-dim); font-size: 11px;">Live AI</span>
+                </div>
+                <div class="action-btn" onclick="triggerAction('missed-summary')">
+                  <span>📝 "While You Were Away"</span>
+                  <span style="color: var(--text-dim); font-size: 11px;">Live AI</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Generic placeholder views for other tabs -->
+      <div class="view-panel" id="view-dashboard"><div class="card"><h2>Dashboard</h2></div></div>
+      <div class="view-panel" id="view-chats"><div class="card"><h2>AI Chats</h2></div></div>
+      <div class="view-panel" id="view-tasks"><div class="card"><h2>Tasks</h2></div></div>
+      <div class="view-panel" id="view-news"><div class="card"><h2>News Brief</h2></div></div>
+      <div class="view-panel" id="view-email"><div class="card"><h2>Email & Calendar</h2></div></div>
+      <div class="view-panel" id="view-settings"><div class="card"><h2>Settings</h2></div></div>
+
+    </div>
+  </div>
+
+  <script>
+    function switchTab(tabId) {
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.view-panel').forEach(el => el.classList.remove('active'));
+      
+      const targetPanel = document.getElementById('view-' + tabId);
+      if (targetPanel) {
+        targetPanel.classList.add('active');
+        document.getElementById('tab-header-title').innerText = tabId.charAt(0).toUpperCase() + tabId.slice(1) + (tabId === 'agent' ? ' Overseer Tab' : '');
+      }
+      event.currentTarget.classList.add('active');
+    }
+
+    function appendMessage(role, text) {
+      const container = document.getElementById('chat-messages');
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'message ' + role;
+      
+      const meta = role === 'user' ? 'Consumer' : 'OpenClaw Overseer Agent (Live)';
+      msgDiv.innerHTML = `<div class="message-meta">${meta}</div>${text}`;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+      return msgDiv;
+    }
+
+    function showTypingIndicator() {
+      const container = document.getElementById('chat-messages');
+      const typingDiv = document.createElement('div');
+      typingDiv.id = 'typing-indicator';
+      typingDiv.className = 'typing-indicator';
+      typingDiv.innerHTML = '<span>OpenClaw is thinking</span><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+      container.appendChild(typingDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+      const el = document.getElementById('typing-indicator');
+      if (el) el.remove();
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('chat-input');
+      const btn = document.getElementById('send-btn');
+      const val = input.value.trim();
+      if (!val) return;
+
+      appendMessage('user', val);
+      input.value = '';
+      input.disabled = true;
+      btn.disabled = true;
+
+      showTypingIndicator();
+
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: val })
+        });
+        const data = await response.json();
+        removeTypingIndicator();
+
+        appendMessage('assistant', data.reply || "No response received.");
+      } catch (err) {
+        removeTypingIndicator();
+        appendMessage('assistant', "⚠️ Error connecting to live OpenClaw backend: " + err.message);
+      } finally {
+        input.disabled = false;
+        btn.disabled = false;
+        input.focus();
+      }
+    }
+
+    async function triggerAction(actionName) {
+      showTypingIndicator();
+      try {
+        const response = await fetch('/api/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: actionName })
+        });
+        const data = await response.json();
+        removeTypingIndicator();
+        appendMessage('assistant', "⚡ **Action Output ('" + actionName + "'):**\n\n" + data.reply);
+      } catch (err) {
+        removeTypingIndicator();
+        appendMessage('assistant', "⚠️ Error executing action: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>

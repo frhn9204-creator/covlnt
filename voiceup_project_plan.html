@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Voice Up / Public Pulse Board - Project & Hackathon Strategy Plan</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm 14mm 14mm 14mm;
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      line-height: 1.5;
+      font-size: 10.5pt;
+    }
+
+    .header {
+      border-bottom: 2px solid #2563eb;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    .header-left h1 {
+      font-size: 20pt;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+
+    .header-left .subtitle {
+      font-size: 11pt;
+      color: #2563eb;
+      font-weight: 600;
+    }
+
+    .header-right {
+      text-align: right;
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 8pt;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background: #dbeafe;
+      color: #1e40af;
+      margin-bottom: 4px;
+    }
+
+    h2 {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+      margin-top: 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    h3 {
+      font-size: 11pt;
+      font-weight: 600;
+      color: #1e293b;
+      margin-top: 10px;
+      margin-bottom: 6px;
+    }
+
+    p {
+      margin-bottom: 8px;
+      color: #334155;
+    }
+
+    .highlight-box {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      padding: 10px 14px;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 12px;
+    }
+
+    .highlight-box p {
+      margin-bottom: 0;
+      font-weight: 500;
+      color: #1e293b;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 10pt;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .flowchart {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      margin: 12px 0;
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .step-num {
+      background: #2563eb;
+      color: white;
+      font-weight: 700;
+      font-size: 8.5pt;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .step-content {
+      font-size: 9.5pt;
+    }
+
+    .step-content strong {
+      color: #0f172a;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 9pt;
+    }
+
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    ul {
+      margin-left: 18px;
+      margin-bottom: 8px;
+      font-size: 9.5pt;
+      color: #334155;
+    }
+
+    li {
+      margin-bottom: 3px;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 8.5pt;
+      color: #94a3b8;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Page 1 -->
+  <div class="header">
+    <div class="header-left">
+      <span class="badge">Hackathon Project Plan</span>
+      <h1>VOICE UP / PUBLIC PULSE BOARD</h1>
+      <div class="subtitle">Voice-First Civic Accountability for Rural & Underprivileged Communities</div>
+    </div>
+    <div class="header-right">
+      <strong>Event:</strong> No Hands: The Wispr Challenge<br>
+      <strong>Developer:</strong> @frhn9204-creator<br>
+      <strong>Repository:</strong> public-pulse-board<br>
+      <strong>Date:</strong> October 2026
+    </div>
+  </div>
+
+  <div class="highlight-box">
+    <p><strong>Core Thesis:</strong> Traditional civic reporting platforms demand literacy, language fluency, and bureaucratic tech familiarity—excluding millions in rural and low-income India. <em>Voice Up</em> transforms grievance reporting into a zero-typing, audio-guided conversational experience using Wispr Flow and intelligent parsing.</p>
+  </div>
+
+  <h2>1. Problem Statement & Target Demographic</h2>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">⚠️ The Rural & Low-Literacy Reality</div>
+      <ul>
+        <li><strong>Cannot Read / Write:</strong> Complex text inputs, dropdown menus, and pincode fields cause immediate abandonment.</li>
+        <li><strong>Regional Dialects:</strong> Everyday citizens speak Hindi, Bhojpuri, Marathi, Tamil, Bengali, or colloquial Hinglish—not English.</li>
+        <li><strong>Administrative Confusion:</strong> Citizens know their physical problem (broken pipe, dark street, dead transformer), not which municipal department oversees it.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">🎯 The Hackathon Opportunity</div>
+      <ul>
+        <li><strong>Wispr Challenge Alignment:</strong> Perfectly aligns with the "No Hands" philosophy by replacing the entire 10-field submission form with natural voice.</li>
+        <li><strong>Real-World Civic Impact:</strong> Brings public accountability to the communities that suffer most from neglected civic infrastructure.</li>
+        <li><strong>High-Speed Processing:</strong> Speech transcription is 3x faster than manual typing and eliminates literacy barriers entirely.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>2. The "No Hands" Architecture & User Journey</h2>
+  <div class="flowchart">
+    <div class="step-list">
+      <div class="step-item">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <strong>One-Tap Giant Mic Button ("Bol Kar Bhejo"):</strong> High-contrast, audio-prompted interface. The citizen does not need to read labels; an animated mic prompts them to speak their grievance naturally.
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <strong>Silent GPS & Geocoding:</strong> Device coordinates are captured in the background via the browser Geolocation API, bypassing manual pincode or address entry.
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <strong>Wispr Flow / Speech-to-Text Pipeline:</strong> Audio is converted to high-fidelity multilingual text, accommodating local accents, background noise, and colloquial vocabulary.
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <strong>Intelligent Entity & Department Extraction (AI Parser):</strong> Natural speech like <em>"Bhaiya humare yahan chaar din se paani ki pipe phati hai"</em> is parsed into: Department (Water Supply), Urgency (Critical), Category (Infrastructure), and a structured title.
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">5</div>
+        <div class="step-content">
+          <strong>Voice Readback & Audio Confirmation (TTS):</strong> The system speaks back in their tongue: <em>"Aapki shikayat Water Department ko darj ki ja rahi hai. Bhejne ke liye hare button par dabayein."</em>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>3. Technical Stack & Integration Points</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Layer</th>
+        <th>Technologies</th>
+        <th>Role in Voice Up</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Frontend</strong></td>
+        <td>React 18, Vite, TypeScript, Tailwind CSS, shadcn/ui</td>
+        <td>Responsive citizen-facing UI with dedicated "Simple Voice Mode".</td>
+      </tr>
+      <tr>
+        <td><strong>Voice Engine</strong></td>
+        <td>Wispr Flow / Speech API, MediaRecorder</td>
+        <td>Hands-free audio recording, noise cancellation, transcription.</td>
+      </tr>
+      <tr>
+        <td><strong>Grievance AI</strong></td>
+        <td>LLM / Supabase Edge Functions</td>
+        <td>Extracts department, urgency, title, and cleans noisy spoken input.</td>
+      </tr>
+      <tr>
+        <td><strong>Backend & DB</strong></td>
+        <td>Supabase (PostgreSQL, Realtime, Auth, Storage)</td>
+        <td>Stores issues, votes, user roles, audio files, and live triggers.</td>
+      </tr>
+      <tr>
+        <td><strong>Geolocation</strong></td>
+        <td>Leaflet, Browser Geolocation API, OpenStreetMap / Mapbox</td>
+        <td>Visualizes issues on interactive maps, pins verified grievances.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Page 2 -->
+  <div class="page-break"></div>
+
+  <div class="header">
+    <div class="header-left">
+      <span class="badge">Implementation Roadmap</span>
+      <h1>VOICE UP / PUBLIC PULSE BOARD</h1>
+      <div class="subtitle">Phased Execution Plan & Feature Breakdown</div>
+    </div>
+    <div class="header-right">
+      <strong>Event:</strong> No Hands: The Wispr Challenge<br>
+      <strong>Developer:</strong> @frhn9204-creator
+    </div>
+  </div>
+
+  <h2>4. Phase-by-Phase Implementation Plan</h2>
+
+  <h3>Phase 1: "Voice-First / Simple Mode" UI (Citizen Interface)</h3>
+  <ul>
+    <li>Create a dedicated, clutter-free route (<code>/voice-report</code> or toggle on <code>/submit</code>).</li>
+    <li>High-contrast visual design with oversized pulsing microphone icon and animated audio waveform.</li>
+    <li>Zero required text inputs on the main flow—pure visual and audio feedback.</li>
+    <li>Automatic background GPS coordinate retrieval with a clear confirmation icon.</li>
+  </ul>
+
+  <h3>Phase 2: Multilingual Speech Capture & Wispr Integration</h3>
+  <ul>
+    <li>Integrate browser <code>navigator.mediaDevices.getUserMedia</code> with smooth start/stop controls.</li>
+    <li>Connect audio stream to Wispr Flow / Whisper transcription pipeline.</li>
+    <li>Add support for Indian multilingual speech (Hindi, Marathi, Bengali, Tamil, Telugu, Hinglish).</li>
+    <li>Provide dual support: Global one-shot voice issue reporting + field-by-field mic dictation for power users.</li>
+  </ul>
+
+  <h3>Phase 3: AI Grievance Classification Engine</h3>
+  <ul>
+    <li>Implement a Supabase Edge Function / API parser that receives raw transcripts.</li>
+    <li><strong>Department Mapping:</strong> Automatically categorizes grievances into Indian civic bodies:
+      <ul>
+        <li>Water leaks / contamination &rarr; <em>Water Supply Department</em></li>
+        <li>Power outage / sparking wire &rarr; <em>Electricity Board</em></li>
+        <li>Garbage heaps / clogged gutters &rarr; <em>Municipal Corporation / Waste Management</em></li>
+        <li>Potholes / damaged bridge &rarr; <em>Public Works Department (PWD)</em></li>
+        <li>Public disorder / safety threats &rarr; <em>Police Department</em></li>
+      </ul>
+    </li>
+    <li><strong>Urgency Scoring:</strong> Analyzes severity indicators (e.g., "fire hazard", "sparking", "drinking water foul") &rarr; Low / Medium / High / Critical.</li>
+  </ul>
+
+  <h3>Phase 4: Spoken Feedback Loop (Audio Readback)</h3>
+  <ul>
+    <li>Integrate Web Speech Synthesis (TTS) / Indian voice synthesis.</li>
+    <li>Read back key extracted details to the user so non-readers can verify their report.</li>
+    <li>Example prompt: <em>"Aapka mudda darj ho gaya hai: Bijli Vibhag, Critical sthiti. Kya ise bhejna hai?"</em></li>
+    <li>Provide one-tap audio confirmation or 5-second auto-submit timer.</li>
+  </ul>
+
+  <h3>Phase 5: Public Dashboard & Community Amplification</h3>
+  <ul>
+    <li>Display voice-reported issues on the live Map View (<code>/map</code>) and Issues List (<code>/issues</code>).</li>
+    <li>Enable audio playback badge on issue cards so fellow citizens and officials can listen to original audio.</li>
+    <li>Community upvoting engine so neighboring residents can validate and amplify urgent grievances.</li>
+  </ul>
+
+  <h2>5. Hackathon Submission & Pitch Strategy</h2>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">🏆 Why This Stands Out to Judges</div>
+      <ul>
+        <li><strong>Authentic Purpose:</strong> Not just another voice-memo app—it gives a real voice to the underserved Indian populace.</li>
+        <li><strong>True "No Hands" Workflow:</strong> From launching the app to submitting a verified municipal grievance, the user never touches a keyboard.</li>
+        <li><strong>Complete End-to-End System:</strong> Voice capture &rarr; AI parsing &rarr; GPS mapping &rarr; Live public dashboard with accountability.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">📹 Video Demo Structure (2-3 Minutes)</div>
+      <ul>
+        <li><strong>Hook (0:00 - 0:30):</strong> The problem: 250M+ Indians cannot read or write, locking them out of digital civic platforms.</li>
+        <li><strong>Live Demo (0:30 - 1:45):</strong> A user speaks in Hindi about a broken transformer. The app auto-detects location, transcribes, maps to Electricity Board, speaks back, and submits.</li>
+        <li><strong>The Result (1:45 - 2:30):</strong> Show the public dashboard with upvotes, map pin, and live status tracking for municipal officers.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    Voice Up / Public Pulse Board &bull; Designed & Built by @frhn9204-creator &bull; Built for "No Hands: The Wispr Challenge" Hackathon
+  </div>
+
+</body>
+</html>
